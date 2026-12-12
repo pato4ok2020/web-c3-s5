@@ -8,8 +8,8 @@ export const CompanyProvider = ({children}) => {
     isLoading: loadingCompanies,
     error: errorCompanies,
   } = useQuery({
-    queryKey: ["companies"],
-    queryFn: () => fetchApi("companies"),
+    queryKey: ["company"],
+    queryFn: () => fetchApi("company"),
   });
 
   const {
@@ -17,8 +17,8 @@ export const CompanyProvider = ({children}) => {
     isLoading: loadingFeedbacks,
     error: errorFeedbacks,
   } = useQuery({
-    queryKey: ["feedbacks"],
-    queryFn: () => fetchApi("feedbacks?_expand=user"),
+    queryKey: ["review"],
+    queryFn: () => fetchApi("review"),
   });
 
   return (

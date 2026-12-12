@@ -3,12 +3,12 @@ import {useContext} from "react";
 import {formatMoney} from "../../utils/utils";
 
 const CartItem = (props) => {
-  const {item} = props
+  const {item} = props;
   const {updateAmount, removeItem} = useContext(CartContext);
 
   return (
     <>
-      <span className="cart-item-name">{item.product.title}</span>
+      <span className="cart-item-name">{item.product.name}</span>
       <span className="cart-item-price">{formatMoney(item.product.cost)} BYN × </span>
       <div className="cart-qty">
         <button onClick={() => updateAmount(item, -1)}>−</button>

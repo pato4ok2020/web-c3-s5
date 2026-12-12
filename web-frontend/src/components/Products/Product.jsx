@@ -1,28 +1,21 @@
-import AddToCartButton from "./AddToCartButton";
-import {formatMoney} from "../../utils/utils";
-import CompanyLink from "../Companies/CompanyLink";
+import AddToCartButton from './AddToCartButton';
+import { formatMoney, NO_IMAGE_URL } from '../../utils/utils';
+import CompanyLink from '../Companies/CompanyLink';
 
 const Product = (props) => {
-  const {product, showCart, editable, onEdit, onDelete} = props
-  const {id, title, cost, amount, company, imageUrl} = product;
+  const { product, showCart, editable, onEdit, onDelete } = props;
+  const { id, name, cost, amount, company, imageUrl } = product;
 
   const handleImageError = (e) => {
     e.target.onerror = null;
-    e.target.src = "https://via.placeholder.com/150?text=No+Image";
+    e.target.src = NO_IMAGE_URL;
   };
 
   return (
     <div className="product-card">
-      {imageUrl && (
-        <img
-          src={imageUrl}
-          alt={title}
-          className="product-image"
-          onError={handleImageError}
-        />
-      )}
+      <img src={imageUrl || NO_IMAGE_URL} alt={name} className="product-image" onError={handleImageError} />
       <div className="product-info">
-        <h4>{title}</h4>
+        <h4>{name}</h4>
         <p className="product-cost">{formatMoney(cost)} BYN</p>
         <p className="product-amount">В наличии: {amount} шт.</p>
         {company && (

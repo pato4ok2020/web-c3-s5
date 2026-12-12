@@ -1,28 +1,28 @@
-import {useContext} from "react";
-import {useQuery, useQueryClient} from "@tanstack/react-query";
-import {AppContext} from "../../context/AppContext";
-import {fetchApi, getCompanyOrdersApi, updateOrderStatusApi} from "../../api/api";
-import {formatDate, formatMoney, getAllowedStatuses, STATUS_LABELS} from "../../utils/utils";
+import { useContext } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { AppContext } from '../../context/AppContext';
+import { fetchApi, getOrdersApi, updateOrderStatusApi } from '../../api/api';
+import { formatDate, formatMoney, getAllowedStatuses, STATUS_LABELS } from '../../utils/utils';
 
 const CompanyOrders = () => {
-  const {user} = useContext(AppContext);
+  const { user } = useContext(AppContext);
   const queryClient = useQueryClient();
 
-  const {data: orders, isLoading} = useQuery({
+  const { data: orders, isLoading } = useQuery({
     queryKey: [`orders_company${user.id}`],
-    queryFn: () => getCompanyOrdersApi(user.id),
+    queryFn: getOrdersApi,
     enabled: !!user?.id,
   });
 
-  const {data: allProducts} = useQuery({
+  const { data: allProducts } = useQuery({
     queryKey: [`products_company${user.id}`],
-    queryFn: () => fetchApi(`products?companyId=${user.id}`),
+    queryFn: () => fetchApi(`product?companyId=${user.id}`),
     enabled: !!user?.id,
   });
 
   const changeStatus = async (orderId, status) => {
     await updateOrderStatusApi(orderId, status);
-    await queryClient.invalidateQueries({queryKey: [`orders_company${user.id}`]});
+    await queryClient.invalidateQueries({ queryKey: [`orders_company${user.id}`] });
   };
 
   if (isLoading) return <p>Загрузка заказов...</p>;
@@ -35,7 +35,7 @@ const CompanyOrders = () => {
       <h3>Заказы компании</h3>
       <ul className="orders-list">
         {[...orders].reverse().map((order) => {
-          const orderTotal = order.items.reduce((acc, item) => acc + item.priceAtOrder * item.amount, 0);
+          const orderTotal = order.positions.reduce((acc, item) => acc + item.cost * item.amount, 0);
           const allowedStatuses = getAllowedStatuses(order.status);
 
           return (
@@ -46,12 +46,12 @@ const CompanyOrders = () => {
               </div>
               <p>📍 {order.address}</p>
               <ul className="order-items">
-                {order.items.map((item, index) => {
+                {order.positions.map((item, index) => {
                   const product = getProduct(item.productId);
                   return (
                     <li key={index}>
-                      {product?.title || `#${item.productId}`} × {item.amount} ={" "}
-                      {formatMoney(item.priceAtOrder * item.amount)} BYN
+                      {product?.name || `#${item.productId}`} × {item.amount} = {formatMoney(item.cost * item.amount)}{' '}
+                      BYN
                     </li>
                   );
                 })}
@@ -62,7 +62,8 @@ const CompanyOrders = () => {
               <div className="status-control">
                 <label>Статус:</label>
                 <select
-                  value={order.status} disabled={allowedStatuses.length === 1}
+                  value={order.status}
+                  disabled={allowedStatuses.length === 1}
                   onChange={(event) => changeStatus(order.id, event.target.value)}
                 >
                   {allowedStatuses.map((statusKey) => (

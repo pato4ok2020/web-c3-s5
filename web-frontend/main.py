@@ -7,19 +7,20 @@ from pathlib import Path
 from typing import List, Set
 
 DEFAULT_EXTENSIONS = {
-    ".ts", ".js", ".mjs", ".cjs", ".json",
-    ".prisma", ".graphql", ".gql", ".sql",
-    ".yml", ".yaml", ".md", ".txt",
+    ".tsx", ".jsx", ".ts", ".js", ".mjs", ".cjs",
+    ".json", ".css", ".scss", ".sass", ".less",
+    ".html", ".yml", ".yaml", ".md", ".txt",
 }
 
 DEFAULT_EXCLUDE_DIRS = {
     ".git", "node_modules", "dist", "build", "coverage",
+    ".vite", ".next", ".turbo", ".parcel-cache", "storybook-static",
     ".idea", ".vscode", ".vs", "tmp", "temp", "logs",
     ".cache", "out",
 }
 
 DEFAULT_EXCLUDE_FILES = {
-    "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
+    "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb",
 }
 
 MAX_FILE_SIZE = 1 * 1024 * 1024
@@ -27,10 +28,10 @@ MAX_FILE_SIZE = 1 * 1024 * 1024
 
 def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Собирает содержимое файлов NestJS-проекта в один текстовый файл."
+        description="Собирает содержимое файлов React-проекта в один текстовый файл."
     )
     parser.add_argument("--root", "-r", default=".", help="Корень проекта (по умолчанию текущая папка)")
-    parser.add_argument("--extensions", "-e", help="Заменить набор расширений (через запятую): .ts,.json")
+    parser.add_argument("--extensions", "-e", help="Заменить набор расширений (через запятую): .tsx,.css")
     parser.add_argument("--add-ext", "-a", help="Добавить расширения к набору по умолчанию (через запятую)")
     parser.add_argument("--exclude-dirs", "-x", help="Доп. папки для исключения (через запятую)")
     parser.add_argument("--output", "-o", default="project-dump.txt", help="Выходной файл")

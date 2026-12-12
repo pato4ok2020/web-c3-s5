@@ -1,5 +1,5 @@
 import {useParams} from "react-router-dom";
-import {calcCompanyRating} from "../../utils/utils";
+import {calcCompanyRating, NO_IMAGE_URL} from "../../utils/utils";
 import CompanyRating from "./CompanyRating";
 import Feedbacks from "../Feedbacks/Feedbacks";
 import ProductsList from "../Products/ProductsList";
@@ -7,15 +7,14 @@ import {useContext} from "react";
 import {CompanyContext} from "../../context/CompanyContext";
 
 const Company = () => {
-  let {id: companyId} = useParams();
-  companyId = Number(companyId);
+  const {id: companyId} = useParams();
 
   const {
     loadingCompanies,
     errorCompanies,
     feedbacks,
     companies,
-    loadingFeedbacks
+    loadingFeedbacks,
   } = useContext(CompanyContext);
 
   if (loadingCompanies) {
@@ -42,7 +41,7 @@ const Company = () => {
     );
   }
 
-  const company = companies.find((company) => company.id === companyId);
+  const company = companies.find((item) => item.id === companyId);
   if (!company) {
     return (
       <main>
@@ -51,24 +50,24 @@ const Company = () => {
     );
   }
 
-  const companyFeedbacks = feedbacks ? feedbacks.filter((feedback) => feedback.companyId === companyId) : [];
+  const companyFeedbacks = feedbacks
+    ? feedbacks.filter((feedback) => feedback.companyId === companyId)
+    : [];
   const rating = feedbacks ? calcCompanyRating(feedbacks, companyId) : undefined;
 
   const handleImageError = (e) => {
     e.target.onerror = null;
-    e.target.src = "https://via.placeholder.com/1200x400?text=Company+Banner";
+    e.target.src = NO_IMAGE_URL;
   };
 
   return (
     <main className="company-page">
-      {company.imageUrl && (
-        <img
-          src={company.imageUrl}
-          alt={company.name}
-          className="company-banner"
-          onError={handleImageError}
-        />
-      )}
+      <img
+        src={company.imageUrl || NO_IMAGE_URL}
+        alt={company.name}
+        className="company-banner"
+        onError={handleImageError}
+      />
       <h2>{company.name}</h2>
       <CompanyRating rating={rating} />
       <p className="company-desc">{company.description}</p>
