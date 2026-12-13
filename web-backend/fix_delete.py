@@ -17,7 +17,6 @@ def sub(path, pattern, repl, flags=0):
     out[path] = text
 
 
-# ---------- удаление аккаунта ----------
 p = 'src/modules/user/user.service.ts'
 sub(p, r'@Injectable\(\)',
     "const ACTIVE_STATUSES = ['NEW', 'COOKING', 'DELIVERING'];\n\n@Injectable()")
@@ -130,10 +129,8 @@ sub(p, r'  async deleteProfile\(.*\Z', r'''  async deleteProfile(userId?: string
 }
 ''', re.S)
 
-# токен удалённого (обезличенного) пользователя больше не действует
 sub('src/common/auth-context.ts', r'if \(!user\) \{', 'if (!user || !user.password) {')
 
-# ---------- товары ----------
 p = 'src/modules/product/product.service.ts'
 sub(p, r'(const \{ company \} = await requireCompany\(userId\);\n)(\s+return db\.orm\.public\.Product\.create)',
     r'\1    await this.checkCategory(dto.categoryId);\n\2')

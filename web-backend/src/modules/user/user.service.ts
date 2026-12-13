@@ -147,7 +147,6 @@ export class UserService {
       }
 
       if (keepHistory) {
-        // историю заказов не трогаем: стираем личные данные и запрещаем вход
         await tx.orm.public.User.where({ id: user.id }).update({
           email: `deleted-${user.id}@deleted.local`,
           password: '',

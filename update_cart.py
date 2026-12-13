@@ -408,7 +408,6 @@ def sub(path, pattern, repl):
     out[path] = text
 
 
-# ---------- фронт: точечные правки ----------
 sub(F + 'api/api.js', r'export const checkoutOrderApi = [\s\S]*?\n\};',
     'export const checkoutOrderApi = (address, companyId) => {\n'
     '  return fetchApi("order/cart/checkout", "POST", {address, companyId});\n};')
@@ -417,7 +416,6 @@ sub(F + 'App.jsx', r'( *)</Routes>\n', r'\1</Routes>' + '\n' + r'\1<Toaster />' 
 sub(F + 'components/Products/Product.jsx', r'<AddToCartButton productId=\{id\}[^>]*/>',
     lambda _: '<AddToCartButton productId={id} stock={amount} />')
 
-# ---------- бэк: корзина из разных компаний ----------
 p = B + 'order.service.ts'
 sub(p, r'\s*const firstPosition = cart\.positions\[0\];[\s\S]*?(?=\s*const existingPosition)', '')
 CHECKOUT = '''  // оформляется только часть корзины: товары одной компании
@@ -462,7 +460,6 @@ sub(B + 'order.dto.ts', r'export class CheckoutOrderDto \{\n',
     lambda _: "export class CheckoutOrderDto {\n  @ApiProperty({ example: 'uuid-компании' })\n"
               '  @IsUUID()\n  companyId: string;\n\n')
 
-# ---------- тесты ----------
 p = B + 'order.service.spec.ts'
 sub(p, r"(vi\.mock\('\.\./\.\./prisma/db\.js', \(\) => \(\{\s*db: \{)", r'\1' + '\n    transaction: vi.fn(),')
 TESTS = '''describe('checkout', () => {

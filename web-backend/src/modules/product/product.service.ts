@@ -94,7 +94,6 @@ export class ProductService {
       }
     }
 
-    // товар из оформленных заказов не удаляем, а снимаем с продажи
     if (inHistory) {
       return db.orm.public.Product.where({ id }).update({ isAvailable: false });
     }

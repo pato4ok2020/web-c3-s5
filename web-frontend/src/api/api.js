@@ -21,7 +21,6 @@ export const fetchApi = async (path, method = "GET", body, token = getToken()) =
   });
 
   if (!res.ok) {
-    // токен просрочен или аккаунт удалён: выходим
     if (res.status === 401 && token && !path.startsWith("auth/")) {
       localStorage.removeItem("user");
       window.location.assign("/");
@@ -35,7 +34,6 @@ export const fetchApi = async (path, method = "GET", body, token = getToken()) =
           : errorData.message;
       }
     } catch {
-      // ignore parse error
     }
     throw new Error(errorMessage);
   }
@@ -68,7 +66,6 @@ export const loginApi = async (expectedRole, email, password) => {
   }
 };
 
-// регистрация не выдаёт токен, поэтому сразу после неё логинимся
 const registerAndLogin = async (dto) => {
   await fetchApi("auth/register", "POST", dto);
   const session = await loginApi(dto.role, dto.email, dto.password);

@@ -20,11 +20,9 @@ def sub(path, pattern, repl):
     out[path] = text
 
 
-# ---------- модель ----------
 sub(BACK + 'prisma/contract.prisma', r'(status\s+OrderStatus\s+@default\(CART\))',
     r'\1\n  number    String?           @unique')
 
-# ---------- сервис ----------
 p = BACK + 'modules/order/order.service.ts'
 sub(p, r"(import \{ db \} from '\.\./\.\./prisma/db\.js';)",
     r"import { randomInt } from 'node:crypto';" + '\n' + r'\1')
@@ -46,7 +44,6 @@ sub(p, r'(  async getCart\()', r'''  // без похожих символов: 
 sub(p, r"(address: dto\.address,\s+status: 'NEW',)",
     r'\1\n      number: await this.generateOrderNumber(),')
 
-# ---------- тест оформления ----------
 p = BACK + 'modules/order/order.service.spec.ts'
 sub(p, r'(\.mockReturnValueOnce\(\{\s*update: updateMock,\s*\} as never\);\s*const result = await orderService\.checkout)',
     r'.mockReturnValueOnce({' + '\n'
@@ -56,12 +53,10 @@ sub(p, r'(\.mockReturnValueOnce\(\{\s*update: updateMock,\s*\} as never\);\s*con
 sub(p, r"(expect\(updateMock\)\.toHaveBeenCalledWith\(\{\s*address:[^\n]*\n\s*status: 'NEW',)",
     r'\1\n        number: expect.any(String),')
 
-# ---------- тестовые данные ----------
 p = BACK + 'prisma/seed.ts'
 sub(p, r"(status: 'COOKING',)", r"\1\n    number: 'K7F-29Q',")
 sub(p, r"(status: 'DELIVERED',)", r"\1\n    number: 'M4T-8XR',")
 
-# ---------- фронт ----------
 for name in ['CompanyOrders.jsx', 'UserOrders.jsx']:
     sub(FRONT + name, r'Заказ #\{order\.id[^}]*\}',
         'Заказ #{order.number ?? order.id.slice(0, 8).toUpperCase()}')

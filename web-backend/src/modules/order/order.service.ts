@@ -64,7 +64,6 @@ export class OrderService {
     return { ...createdCart, positions: [] };
   }
 
-  // без похожих символов: 0/O и 1/I
   private async generateOrderNumber() {
     const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
     for (;;) {
@@ -162,7 +161,6 @@ export class OrderService {
     return db.orm.public.OrderPosition.where({ id: positionId }).delete();
   }
 
-  // оформляется только часть корзины: товары одной компании
   async checkout(userId: string | undefined, dto: CheckoutOrderDto) {
     const { client } = await requireClient(userId);
     const cart = await this.getOrCreateCart(client.id);
@@ -246,7 +244,6 @@ export class OrderService {
     id: string,
     dto: UpdateOrderStatusDto,
   ) {
-    // findOne уже проверяет, что заказ существует и принадлежит пользователю
     const order = await this.findOne(userId, id);
     const user = await requireUser(userId);
 

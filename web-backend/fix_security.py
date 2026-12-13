@@ -6,7 +6,7 @@ from pathlib import Path
 if not Path('src/modules/order/order.service.ts').exists():
     raise SystemExit('Запусти скрипт из корня web-backend')
 
-out = {}  # пишем всё только в конце, если все замены прошли
+out = {}
 
 
 def read(path):
@@ -20,7 +20,6 @@ def sub(path, pattern, repl, flags=0):
     out[path] = text
 
 
-# ---------- новые файлы ----------
 out['src/common/password.ts'] = r'''import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 
@@ -85,7 +84,6 @@ export const UserId = createParamDecorator(
 );
 '''
 
-# ---------- контроллеры ----------
 for name in ['category', 'company', 'order', 'product', 'review', 'user']:
     p = f'src/modules/{name}/{name}.controller.ts'
     sub(p, r"@Headers\('x-user-id'\)\s+userId(\?: string|: string \| undefined)",
@@ -93,11 +91,9 @@ for name in ['category', 'company', 'order', 'product', 'review', 'user']:
     sub(p, r"@ApiSecurity\('x-user-id'\)", '@ApiBearerAuth()\n  @UseGuards(JwtGuard)')
     sub(p, r'\bApiSecurity\b', 'ApiBearerAuth')
     sub(p, r'\bHeaders\b', 'UseGuards')
-    # декораторы на уровне класса пишутся без отступа
     out[p] = re.sub(r'^@ApiBearerAuth\(\)\n  @', '@ApiBearerAuth()\n@', out[p], flags=re.M)
     out[p] = "import { JwtGuard, UserId } from '../../common/jwt.guard.js';\n" + out[p]
 
-# ---------- auth ----------
 p = 'src/modules/auth/auth.module.ts'
 sub(p, r"(import \{ Module \} from '@nestjs/common';)",
     r"\1\nimport { JwtModule } from '@nestjs/jwt';")
@@ -125,7 +121,6 @@ sub(p, r'user\.password !== dto\.password',
 sub(p, r'userId: user\.id,\s+email: user\.email,',
     'accessToken: await this.jwtService.signAsync({ sub: user.id }),\n      userId: user.id,\n      email: user.email,')
 
-# ---------- user ----------
 p = 'src/modules/user/user.service.ts'
 sub(p, r"import \{ Injectable \} from '@nestjs/common';",
     "import { ConflictException, Injectable } from '@nestjs/common';\nimport { hashPassword, withoutPassword } from '../../common/password.js';")
@@ -143,7 +138,6 @@ sub(p, r'\.\.\.\(dto\.password !== undefined \? \{ password: dto\.password \} : 
     '...(passwordHash !== undefined ? { password: passwordHash } : {}),')
 sub(p, r'return updatedUser;', 'return updatedUser && withoutPassword(updatedUser);')
 
-# ---------- заказы ----------
 p = 'src/modules/order/order.service.ts'
 sub(p, r'@Injectable\(\)\nexport class OrderService \{',
     '''const NEXT_STATUSES: Record<string, string[]> = {
@@ -175,7 +169,6 @@ export class OrderService {
   }
 ''')
 
-# в одном заказе товары только одной компании
 sub(p, r'(const cart = await this\.getOrCreateCart\(client\.id\);)(\s+const existingPosition)',
     r'''if (product.isAvailable === false) {
       throw new BadRequestException('Товар недоступен');
@@ -194,7 +187,6 @@ sub(p, r'(const cart = await this\.getOrCreateCart\(client\.id\);)(\s+const exis
       }
     }\2''')
 
-# всё от findAll до конца класса заменяем целиком
 sub(p, r'  async findAll\(userId\?: string\).*\Z', r'''  async findAll(userId?: string) {
     const user = await requireUser(userId);
 
@@ -263,7 +255,6 @@ sub(p, r'  async findAll\(userId\?: string\).*\Z', r'''  async findAll(userId?: 
 }
 ''', re.S)
 
-# ---------- тесты статусов ----------
 p = 'src/modules/order/order.service.spec.ts'
 sub(p, r"  describe\('updateStatus'.*\Z", r'''  describe('updateStatus', () => {
     const order = {
@@ -337,7 +328,6 @@ sub(p, r"  describe\('updateStatus'.*\Z", r'''  describe('updateStatus', () => {
 });
 ''', re.S)
 
-# ---------- swagger, логи, seed ----------
 sub('src/main.ts', r"\.addApiKey\(.*?'x-user-id'\)\n", '.addBearerAuth()\n', re.S)
 sub('src/common/logging/all-exceptions.filter.ts',
     r"userId:\s+typeof request\.headers\['x-user-id'\].*?: null,",

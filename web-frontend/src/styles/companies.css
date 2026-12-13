@@ -18,7 +18,7 @@
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  overflow: hidden; /* чтобы ничего не вылезало за скруглённые углы */
+  overflow: hidden;
 }
 
 .company-card:hover {
@@ -29,7 +29,7 @@
 .company-card h3 {
   font-size: 1.25rem;
   margin-bottom: 8px;
-  word-break: break-word; /* перенос длинных названий */
+  word-break: break-word;
 }
 
 .company-desc {
@@ -37,11 +37,11 @@
   font-size: 0.9rem;
   margin-top: 12px;
   line-height: 1.4;
-  word-break: break-word; /* перенос длинных слов */
-  overflow-wrap: break-word; /* современный аналог */
+  word-break: break-word;
+  overflow-wrap: break-word;
   overflow: hidden;
   display: -webkit-box;
-  -webkit-line-clamp: 3; /* ограничиваем тремя строками */
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
 }
 

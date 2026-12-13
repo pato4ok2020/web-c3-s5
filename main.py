@@ -7,19 +7,13 @@ from pathlib import Path
 from typing import List, Set
 
 DEFAULT_EXTENSIONS = {
-    # TypeScript / JavaScript (React & NestJS)
     ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts",
-    # Стили и разметка (React)
     ".css", ".scss", ".sass", ".less", ".html",
-    # Бэкенд, БД и API (NestJS)
     ".prisma", ".graphql", ".gql", ".sql", ".proto",
-    # Шаблонизаторы (NestJS SSR / письма)
     ".hbs", ".ejs", ".pug",
-    # Конфиги и документация
     ".json", ".jsonc", ".yml", ".yaml", ".toml", ".md", ".mdx", ".txt",
 }
 
-# Файлы без расширения или со специфическими именами
 DEFAULT_SPECIAL_FILES = {
     "dockerfile",
     ".dockerignore",

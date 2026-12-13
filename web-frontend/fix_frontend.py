@@ -6,7 +6,7 @@ from pathlib import Path
 if not Path('src/api/api.js').exists():
     raise SystemExit('Запусти скрипт из корня web-frontend')
 
-out = {}  # пишем всё только в конце, если все замены прошли
+out = {}
 
 
 def sub(path, pattern, repl, flags=0):
@@ -17,7 +17,6 @@ def sub(path, pattern, repl, flags=0):
     out[path] = text
 
 
-# ---------- API: токен вместо x-user-id ----------
 sub('src/api/api.js', r'\A.*?(?=export const updateCompanyApi)', r'''const API_URL = "http://localhost:3000";
 
 const getToken = () => {
@@ -115,12 +114,10 @@ export const registerCompanyApi = async (name, email, password, description, ima
 
 ''', re.S)
 
-# старые сессии без токена считаем разлогиненными
 sub('src/context/AppProvider.jsx',
     r'return saved \? JSON\.parse\(saved\) : \{\};',
     'const parsed = saved ? JSON.parse(saved) : {};\n      return parsed?.token ? parsed : {};')
 
-# ---------- статусы как на бэке ----------
 sub('src/utils/utils.js', r'export const STATUS_ORDER.*?(?=export const formatMoney)',
     '''const NEXT_STATUSES = {
   NEW: ["COOKING", "CANCELED"],
@@ -135,13 +132,11 @@ export const getAllowedStatuses = (currentStatus) => [
 
 ''', re.S)
 
-# ---------- снятые с продажи товары не показываем ----------
 p = 'src/components/Products/ProductsList.jsx'
 sub(p, r'if \(!products\?\.length\)',
     'const visible = products?.filter((product) => product.isAvailable !== false);\n  if (!visible?.length)')
 sub(p, r'\{products\.map\(', '{visible.map(')
 
-# заодно: список компаний не обновлялся после редактирования профиля
 sub('src/context/CompanyProvider.jsx', r'queryKey: \["company"\]', 'queryKey: ["companies"]')
 
 for path, text in out.items():
