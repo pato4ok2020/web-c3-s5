@@ -1,11 +1,11 @@
 # Зависимости
-node_modules/
+node_modules
 
 # Сборка (React, Vite, NestJS)
-dist/
-build/
-out/
-.vite/
+dist
+build
+out
+.vite
 
 # Переменные окружения
 .env
@@ -20,19 +20,19 @@ yarn-error.log*
 pnpm-debug.log*
 
 # Тесты и покрытие
-coverage/
-.vitest/
+coverage
+.vitest
 
 # Кэш и временные файлы
-.cache/
-tmp/
-temp/
+.cache
+tmp
+temp
 *.tsbuildinfo
 
 # macOS и IDE
 .DS_Store
-.idea/
-.vscode/
+.idea
+.vscode
 *.swp
 
 # Прочее
