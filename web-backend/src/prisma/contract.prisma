@@ -1,0 +1,96 @@
+// use prisma-8
+
+enum Role {
+  CLIENT
+  COMPANY
+}
+
+enum OrderStatus {
+  CART
+  NEW
+  COOKING
+  DELIVERING
+  DELIVERED
+  CANCELED
+}
+
+model User {
+  id        Uuid              @id @default(uuid())
+  email     String            @unique
+  password  String
+  role      Role
+  createdAt TimestamptzString @default(now())
+  client    Client?
+  company   Company?
+}
+
+model Client {
+  id      Uuid     @id @default(uuid())
+  userId  Uuid     @unique
+  user    User     @relation(fields: [userId], references: [id])
+  name    String
+  orders  Order[]
+  reviews Review[]
+}
+
+model Company {
+  id          Uuid      @id @default(uuid())
+  userId      Uuid      @unique
+  user        User      @relation(fields: [userId], references: [id])
+  name        String
+  description String?
+  imageUrl    String?
+  products    Product[]
+  reviews     Review[]
+}
+
+model Category {
+  id       Uuid      @id @default(uuid())
+  name     String    @unique
+  products Product[]
+}
+
+model Product {
+  id             Uuid            @id @default(uuid())
+  companyId      Uuid
+  company        Company         @relation(fields: [companyId], references: [id])
+  categoryId     Uuid
+  category       Category        @relation(fields: [categoryId], references: [id])
+  name           String
+  cost           Int
+  amount         Int             @default(0)
+  imageUrl       String?
+  isAvailable    Boolean         @default(true)
+  orderPositions OrderPosition[]
+}
+
+model Order {
+  id        Uuid              @id @default(uuid())
+  clientId  Uuid
+  client    Client            @relation(fields: [clientId], references: [id])
+  status    OrderStatus       @default(CART)
+  address   String?
+  createdAt TimestamptzString @default(now())
+  positions OrderPosition[]
+}
+
+model OrderPosition {
+  id        Uuid    @id @default(uuid())
+  orderId   Uuid
+  order     Order   @relation(fields: [orderId], references: [id])
+  productId Uuid
+  product   Product @relation(fields: [productId], references: [id])
+  amount    Int
+  cost      Int
+}
+
+model Review {
+  id        Uuid              @id @default(uuid())
+  clientId  Uuid
+  client    Client            @relation(fields: [clientId], references: [id])
+  companyId Uuid
+  company   Company           @relation(fields: [companyId], references: [id])
+  text      String?
+  rate      Int
+  createdAt TimestamptzString @default(now())
+}

@@ -1,0 +1,79 @@
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+
+import { db } from '../../prisma/db.js';
+import { CreateProductDto, UpdateProductDto } from './product.dto.js';
+import { requireCompany } from '../../common/auth-context.js';
+
+@Injectable()
+export class ProductService {
+  findAll(companyId?: string, categoryId?: string, isAvailable?: string) {
+    const filter: Record<string, string | boolean> = {};
+    if (companyId) {
+      filter.companyId = companyId;
+    }
+    if (categoryId) {
+      filter.categoryId = categoryId;
+    }
+    if (isAvailable !== undefined) {
+      filter.isAvailable = isAvailable === 'true';
+    }
+
+    return db.orm.public.Product.where(filter).include('company').all();
+  }
+
+  async findOne(id: string) {
+    const product = await db.orm.public.Product.where({ id }).first();
+    if (!product) {
+      throw new NotFoundException('Товар не найден');
+    }
+    return product;
+  }
+
+  async create(userId: string | undefined, dto: CreateProductDto) {
+    const { company } = await requireCompany(userId);
+    return db.orm.public.Product.create({
+      companyId: company.id,
+      categoryId: dto.categoryId,
+      name: dto.name,
+      cost: dto.cost,
+      amount: dto.amount ?? 0,
+      imageUrl: dto.imageUrl ?? null,
+      isAvailable: dto.isAvailable ?? true,
+    });
+  }
+
+  async update(userId: string | undefined, id: string, dto: UpdateProductDto) {
+    const { company } = await requireCompany(userId);
+    const product = await this.findOne(id);
+
+    if (product.companyId !== company.id) {
+      throw new ForbiddenException('Можно редактировать только свои товары');
+    }
+
+    return db.orm.public.Product.where({ id }).update({
+      ...(dto.categoryId !== undefined ? { categoryId: dto.categoryId } : {}),
+      ...(dto.name !== undefined ? { name: dto.name } : {}),
+      ...(dto.cost !== undefined ? { cost: dto.cost } : {}),
+      ...(dto.amount !== undefined ? { amount: dto.amount } : {}),
+      ...(dto.imageUrl !== undefined ? { imageUrl: dto.imageUrl } : {}),
+      ...(dto.isAvailable !== undefined
+        ? { isAvailable: dto.isAvailable }
+        : {}),
+    });
+  }
+
+  async remove(userId: string | undefined, id: string) {
+    const { company } = await requireCompany(userId);
+    const product = await this.findOne(id);
+
+    if (product.companyId !== company.id) {
+      throw new ForbiddenException('Можно удалять только свои товары');
+    }
+
+    return db.orm.public.Product.where({ id }).delete();
+  }
+}
