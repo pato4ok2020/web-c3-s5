@@ -26,23 +26,16 @@ export const STATUS_LABELS = {
   CANCELED: "❌ Отменён",
 };
 
-export const STATUS_ORDER = {
-  NEW: 0,
-  COOKING: 1,
-  DELIVERING: 2,
-  DELIVERED: 3,
-  CANCELED: 4,
+const NEXT_STATUSES = {
+  NEW: ["COOKING", "CANCELED"],
+  COOKING: ["DELIVERING", "CANCELED"],
+  DELIVERING: ["DELIVERED"],
 };
 
-export const STATUS_VALUES = Object.keys(STATUS_ORDER);
-
-const TERMINAL_STATUSES = new Set(["DELIVERED", "CANCELED"]);
-
-export const getAllowedStatuses = (currentStatus) => {
-  if (TERMINAL_STATUSES.has(currentStatus)) return [currentStatus];
-  const currentOrder = STATUS_ORDER[currentStatus] ?? 0;
-  return STATUS_VALUES.filter((status) => STATUS_ORDER[status] >= currentOrder);
-};
+export const getAllowedStatuses = (currentStatus) => [
+  currentStatus,
+  ...(NEXT_STATUSES[currentStatus] ?? []),
+];
 
 export const formatMoney = (value) => (Math.round(value * 100) / 100).toFixed(2);
 

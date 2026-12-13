@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Headers, Param, Post } from '@nestjs/common';
-import { ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import { JwtGuard, UserId } from '../../common/jwt.guard.js';
+import { Body, Controller, Get, UseGuards, Param, Post } from '@nestjs/common';
+import { ApiOperation, ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CreateCategoryDto } from './category.dto.js';
 import { CategoryService } from './category.service.js';
 
@@ -21,10 +22,11 @@ export class CategoryController {
   }
 
   @Post()
-  @ApiSecurity('x-user-id')
+  @ApiBearerAuth()
+  @UseGuards(JwtGuard)
   @ApiOperation({ summary: 'Создание новой категории (COMPANY)' })
   create(
-    @Headers('x-user-id') userId: string | undefined,
+    @UserId() userId: string,
     @Body() dto: CreateCategoryDto,
   ) {
     return this.categoryService.create(userId, dto);

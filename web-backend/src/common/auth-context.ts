@@ -11,7 +11,7 @@ export async function requireUser(userId?: string) {
   }
 
   const user = await db.orm.public.User.where({ id: userId }).first();
-  if (!user) {
+  if (!user || !user.password) {
     throw new UnauthorizedException('Пользователь не найден');
   }
 

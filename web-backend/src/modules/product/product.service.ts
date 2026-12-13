@@ -35,6 +35,7 @@ export class ProductService {
 
   async create(userId: string | undefined, dto: CreateProductDto) {
     const { company } = await requireCompany(userId);
+    await this.checkCategory(dto.categoryId);
     return db.orm.public.Product.create({
       companyId: company.id,
       categoryId: dto.categoryId,
@@ -52,6 +53,10 @@ export class ProductService {
 
     if (product.companyId !== company.id) {
       throw new ForbiddenException('Можно редактировать только свои товары');
+    }
+
+    if (dto.categoryId !== undefined) {
+      await this.checkCategory(dto.categoryId);
     }
 
     return db.orm.public.Product.where({ id }).update({
@@ -74,6 +79,32 @@ export class ProductService {
       throw new ForbiddenException('Можно удалять только свои товары');
     }
 
+    const positions = await db.orm.public.OrderPosition.where({
+      productId: id,
+    })
+      .include('order')
+      .all();
+
+    let inHistory = false;
+    for (const position of positions) {
+      if (position.order.status === 'CART') {
+        await db.orm.public.OrderPosition.where({ id: position.id }).delete();
+      } else {
+        inHistory = true;
+      }
+    }
+
+    // товар из оформленных заказов не удаляем, а снимаем с продажи
+    if (inHistory) {
+      return db.orm.public.Product.where({ id }).update({ isAvailable: false });
+    }
     return db.orm.public.Product.where({ id }).delete();
+  }
+
+  private async checkCategory(id: string) {
+    const category = await db.orm.public.Category.where({ id }).first();
+    if (!category) {
+      throw new NotFoundException('Категория не найдена');
+    }
   }
 }

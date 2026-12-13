@@ -1,15 +1,16 @@
+import { JwtGuard, UserId } from '../../common/jwt.guard.js';
 import {
   Body,
   Controller,
   Delete,
   Get,
-  Headers,
+  UseGuards,
   Param,
   Patch,
   Post,
   Put,
 } from '@nestjs/common';
-import { ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   AddCartPositionDto,
   CheckoutOrderDto,
@@ -19,21 +20,22 @@ import {
 import { OrderService } from './order.service.js';
 
 @ApiTags('Order')
-@ApiSecurity('x-user-id')
+@ApiBearerAuth()
+@UseGuards(JwtGuard)
 @Controller('order')
 export class OrderController {
   constructor(private readonly orderService: OrderService) {}
 
   @Get('cart')
   @ApiOperation({ summary: 'Просмотр текущей корзины (CLIENT)' })
-  getCart(@Headers('x-user-id') userId?: string) {
+  getCart(@UserId() userId: string) {
     return this.orderService.getCart(userId);
   }
 
   @Post('cart/position')
   @ApiOperation({ summary: 'Добавление товара в корзину (CLIENT)' })
   addCartPosition(
-    @Headers('x-user-id') userId: string | undefined,
+    @UserId() userId: string,
     @Body() dto: AddCartPositionDto,
   ) {
     return this.orderService.addCartPosition(userId, dto);
@@ -42,7 +44,7 @@ export class OrderController {
   @Put('cart/position/:id')
   @ApiOperation({ summary: 'Изменение количества товара в корзине (CLIENT)' })
   updateCartPosition(
-    @Headers('x-user-id') userId: string | undefined,
+    @UserId() userId: string,
     @Param('id') id: string,
     @Body() dto: UpdateCartPositionDto,
   ) {
@@ -52,7 +54,7 @@ export class OrderController {
   @Delete('cart/position/:id')
   @ApiOperation({ summary: 'Удаление позиции из корзины (CLIENT)' })
   removeCartPosition(
-    @Headers('x-user-id') userId: string | undefined,
+    @UserId() userId: string,
     @Param('id') id: string,
   ) {
     return this.orderService.removeCartPosition(userId, id);
@@ -61,7 +63,7 @@ export class OrderController {
   @Post('cart/checkout')
   @ApiOperation({ summary: 'Оформление заказа (CLIENT)' })
   checkout(
-    @Headers('x-user-id') userId: string | undefined,
+    @UserId() userId: string,
     @Body() dto: CheckoutOrderDto,
   ) {
     return this.orderService.checkout(userId, dto);
@@ -69,14 +71,14 @@ export class OrderController {
 
   @Get()
   @ApiOperation({ summary: 'Просмотр списка заказов (CLIENT, COMPANY)' })
-  findAll(@Headers('x-user-id') userId?: string) {
+  findAll(@UserId() userId: string) {
     return this.orderService.findAll(userId);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Просмотр конкретного заказа (CLIENT, COMPANY)' })
   findOne(
-    @Headers('x-user-id') userId: string | undefined,
+    @UserId() userId: string,
     @Param('id') id: string,
   ) {
     return this.orderService.findOne(userId, id);
@@ -87,7 +89,7 @@ export class OrderController {
     summary: 'Изменение статуса заказа (COMPANY, отмена NEW — CLIENT)',
   })
   updateStatus(
-    @Headers('x-user-id') userId: string | undefined,
+    @UserId() userId: string,
     @Param('id') id: string,
     @Body() dto: UpdateOrderStatusDto,
   ) {

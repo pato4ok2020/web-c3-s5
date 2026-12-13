@@ -8,7 +8,7 @@ export const CompanyProvider = ({children}) => {
     isLoading: loadingCompanies,
     error: errorCompanies,
   } = useQuery({
-    queryKey: ["company"],
+    queryKey: ["companies"],
     queryFn: () => fetchApi("company"),
   });
 

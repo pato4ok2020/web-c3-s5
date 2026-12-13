@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Headers, Param, Put } from '@nestjs/common';
-import { ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import { JwtGuard, UserId } from '../../common/jwt.guard.js';
+import { Body, Controller, Get, UseGuards, Param, Put } from '@nestjs/common';
+import { ApiOperation, ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { UpdateCompanyDto } from './company.dto.js';
 import { CompanyService } from './company.service.js';
 
@@ -21,10 +22,11 @@ export class CompanyController {
   }
 
   @Put('profile')
-  @ApiSecurity('x-user-id')
+  @ApiBearerAuth()
+  @UseGuards(JwtGuard)
   @ApiOperation({ summary: 'Редактирование профиля своей компании (COMPANY)' })
   updateProfile(
-    @Headers('x-user-id') userId: string | undefined,
+    @UserId() userId: string,
     @Body() dto: UpdateCompanyDto,
   ) {
     return this.companyService.updateProfile(userId, dto);

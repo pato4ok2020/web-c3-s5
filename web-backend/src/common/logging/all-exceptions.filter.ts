@@ -40,10 +40,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       path: request.url,
       message,
       stack: exception instanceof Error ? (exception.stack ?? null) : null,
-      userId:
-        typeof request.headers['x-user-id'] === 'string'
-          ? request.headers['x-user-id']
-          : null,
+      userId: (request as Request & { userId?: string }).userId ?? null,
       createdAt: new Date(),
     });
 

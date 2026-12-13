@@ -16,11 +16,12 @@ const ProductsList = (props) => {
 
   if (isLoading) return <p>Загрузка продуктов...</p>;
   if (error) return <p>Не удалось загрузить продукты</p>;
-  if (!products?.length) return <p>Продуктов пока нет</p>;
+  const visible = products?.filter((product) => product.isAvailable !== false);
+  if (!visible?.length) return <p>Продуктов пока нет</p>;
 
   return (
     <ul className="products-list">
-      {products.map((product) => (
+      {visible.map((product) => (
         <li key={product.id}>
           <Product product={product} showCart={showCart} editable={editable} onEdit={onEdit} onDelete={onDelete} />
         </li>

@@ -1,4 +1,5 @@
 import { db } from './db';
+import { hashPassword } from '../common/password';
 
 async function main() {
   await db.orm.public.Review.where({}).deleteAll();
@@ -12,22 +13,22 @@ async function main() {
 
   const ivanUser = await db.orm.public.User.create({
     email: 'ivan@mail.ru',
-    password: 'hash_ivan',
+    password: await hashPassword('hash_ivan'),
     role: 'CLIENT',
   });
   const annaUser = await db.orm.public.User.create({
     email: 'anna@mail.ru',
-    password: 'hash_anna',
+    password: await hashPassword('hash_anna'),
     role: 'CLIENT',
   });
   const pizzaUser = await db.orm.public.User.create({
     email: 'pizza@rome.ru',
-    password: 'hash_pizza',
+    password: await hashPassword('hash_pizza'),
     role: 'COMPANY',
   });
   const sushiUser = await db.orm.public.User.create({
     email: 'sushi@tokyo.ru',
-    password: 'hash_sushi',
+    password: await hashPassword('hash_sushi'),
     role: 'COMPANY',
   });
 

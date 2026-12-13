@@ -1,14 +1,15 @@
+import { JwtGuard, UserId } from '../../common/jwt.guard.js';
 import {
   Body,
   Controller,
   Delete,
   Get,
-  Headers,
+  UseGuards,
   Param,
   Post,
   Put,
 } from '@nestjs/common';
-import { ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CreateReviewDto, UpdateReviewDto } from './review.dto.js';
 import { ReviewService } from './review.service.js';
 
@@ -30,10 +31,11 @@ export class ReviewController {
   }
 
   @Post('company/:companyId/review')
-  @ApiSecurity('x-user-id')
+  @ApiBearerAuth()
+  @UseGuards(JwtGuard)
   @ApiOperation({ summary: 'Добавление отзыва о компании (CLIENT)' })
   create(
-    @Headers('x-user-id') userId: string | undefined,
+    @UserId() userId: string,
     @Param('companyId') companyId: string,
     @Body() dto: CreateReviewDto,
   ) {
@@ -41,10 +43,11 @@ export class ReviewController {
   }
 
   @Put('review/:id')
-  @ApiSecurity('x-user-id')
+  @ApiBearerAuth()
+  @UseGuards(JwtGuard)
   @ApiOperation({ summary: 'Редактирование своего отзыва (CLIENT)' })
   update(
-    @Headers('x-user-id') userId: string | undefined,
+    @UserId() userId: string,
     @Param('id') id: string,
     @Body() dto: UpdateReviewDto,
   ) {
@@ -52,10 +55,11 @@ export class ReviewController {
   }
 
   @Delete('review/:id')
-  @ApiSecurity('x-user-id')
+  @ApiBearerAuth()
+  @UseGuards(JwtGuard)
   @ApiOperation({ summary: 'Удаление своего отзыва (CLIENT)' })
   remove(
-    @Headers('x-user-id') userId: string | undefined,
+    @UserId() userId: string,
     @Param('id') id: string,
   ) {
     return this.reviewService.remove(userId, id);

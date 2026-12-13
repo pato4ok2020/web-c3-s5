@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, Headers, Param, Post, Put, Query } from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import { JwtGuard, UserId } from '../../common/jwt.guard.js';
+import { Body, Controller, Delete, Get, UseGuards, Param, Post, Put, Query } from '@nestjs/common';
+import { ApiOperation, ApiQuery, ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CreateProductDto, UpdateProductDto } from './product.dto.js';
 import { ProductService } from './product.service.js';
 
@@ -28,17 +29,19 @@ export class ProductController {
   }
 
   @Post()
-  @ApiSecurity('x-user-id')
+  @ApiBearerAuth()
+  @UseGuards(JwtGuard)
   @ApiOperation({ summary: 'Добавление товара (COMPANY)' })
-  create(@Headers('x-user-id') userId: string | undefined, @Body() dto: CreateProductDto) {
+  create(@UserId() userId: string, @Body() dto: CreateProductDto) {
     return this.productService.create(userId, dto);
   }
 
   @Put(':id')
-  @ApiSecurity('x-user-id')
+  @ApiBearerAuth()
+  @UseGuards(JwtGuard)
   @ApiOperation({ summary: 'Редактирование своего товара (COMPANY)' })
   update(
-    @Headers('x-user-id') userId: string | undefined,
+    @UserId() userId: string,
     @Param('id') id: string,
     @Body() dto: UpdateProductDto,
   ) {
@@ -46,9 +49,10 @@ export class ProductController {
   }
 
   @Delete(':id')
-  @ApiSecurity('x-user-id')
+  @ApiBearerAuth()
+  @UseGuards(JwtGuard)
   @ApiOperation({ summary: 'Удаление своего товара (COMPANY)' })
-  remove(@Headers('x-user-id') userId: string | undefined, @Param('id') id: string) {
+  remove(@UserId() userId: string, @Param('id') id: string) {
     return this.productService.remove(userId, id);
   }
 }

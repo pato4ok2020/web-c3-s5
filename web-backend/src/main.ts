@@ -26,7 +26,7 @@ async function bootstrap() {
     .setTitle('Food Delivery API')
     .setDescription('REST API для сервиса доставки')
     .setVersion('1.0')
-    .addApiKey({ type: 'apiKey', name: 'x-user-id', in: 'header' }, 'x-user-id')
+    .addBearerAuth()
     .build();
 
   const documentFactory = () =>

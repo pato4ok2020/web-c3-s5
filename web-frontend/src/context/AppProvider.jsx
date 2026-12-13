@@ -5,7 +5,8 @@ export const AppProvider = ({children}) => {
   const [user, setUser] = useState(() => {
     try {
       const saved = localStorage.getItem("user");
-      return saved ? JSON.parse(saved) : {};
+      const parsed = saved ? JSON.parse(saved) : {};
+      return parsed?.token ? parsed : {};
     } catch {
       return {};
     }

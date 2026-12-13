@@ -14,8 +14,34 @@ import {
 } from './order.dto.js';
 import { requireClient, requireUser } from '../../common/auth-context.js';
 
+const NEXT_STATUSES: Record<string, string[]> = {
+  NEW: ['COOKING', 'CANCELED'],
+  COOKING: ['DELIVERING', 'CANCELED'],
+  DELIVERING: ['DELIVERED'],
+};
+
 @Injectable()
 export class OrderService {
+  private async getCompanyProductIds(userId: string) {
+    const company = await db.orm.public.Company.where({ userId }).first();
+    if (!company) return new Set<string>();
+    const products = await db.orm.public.Product.where({
+      companyId: company.id,
+    }).all();
+    return new Set<string>(products.map((product) => product.id));
+  }
+
+  private isCompanyOrder(
+    order: { status: string; positions: readonly { productId: string }[] },
+    productIds: Set<string>,
+  ) {
+    return (
+      order.status !== 'CART' &&
+      order.positions.length > 0 &&
+      order.positions.every((position) => productIds.has(position.productId))
+    );
+  }
+
   private async getOrCreateCart(clientId: string) {
     const existingCart = await db.orm.public.Order.where({
       clientId,
@@ -51,7 +77,22 @@ export class OrderService {
       throw new NotFoundException('Товар не найден');
     }
 
+    if (product.isAvailable === false) {
+      throw new BadRequestException('Товар недоступен');
+    }
+
     const cart = await this.getOrCreateCart(client.id);
+    const firstPosition = cart.positions[0];
+    if (firstPosition) {
+      const firstProduct = await db.orm.public.Product.where({
+        id: firstPosition.productId,
+      }).first();
+      if (firstProduct?.companyId !== product.companyId) {
+        throw new BadRequestException(
+          'В корзине могут быть товары только одной компании',
+        );
+      }
+    }
     const existingPosition = await db.orm.public.OrderPosition.where({
       orderId: cart.id,
       productId: product.id,
@@ -138,36 +179,15 @@ export class OrderService {
       const client = await db.orm.public.Client.where({
         userId: user.id,
       }).first();
-      if (!client) {
-        return [];
-      }
+      if (!client) return [];
       return db.orm.public.Order.where({ clientId: client.id })
         .include('positions')
         .all();
     }
 
-    const company = await db.orm.public.Company.where({
-      userId: user.id,
-    }).first();
-    if (!company) {
-      return [];
-    }
-
-    const companyProducts = await db.orm.public.Product.where({
-      companyId: company.id,
-    }).all();
-    const companyProductIds = new Set(
-      companyProducts.map((product) => product.id),
-    );
-
+    const productIds = await this.getCompanyProductIds(user.id);
     const orders = await db.orm.public.Order.include('positions').all();
-    return orders.filter(
-      (order) =>
-        order.status !== 'CART' &&
-        order.positions.some((position) =>
-          companyProductIds.has(position.productId),
-        ),
-    );
+    return orders.filter((order) => this.isCompanyOrder(order, productIds));
   }
 
   async findOne(userId: string | undefined, id: string) {
@@ -186,6 +206,11 @@ export class OrderService {
       if (!client || order.clientId !== client.id) {
         throw new ForbiddenException('Нет доступа к заказу');
       }
+    } else {
+      const productIds = await this.getCompanyProductIds(user.id);
+      if (!this.isCompanyOrder(order, productIds)) {
+        throw new ForbiddenException('Нет доступа к заказу');
+      }
     }
 
     return order;
@@ -196,24 +221,18 @@ export class OrderService {
     id: string,
     dto: UpdateOrderStatusDto,
   ) {
+    // findOne уже проверяет, что заказ существует и принадлежит пользователю
+    const order = await this.findOne(userId, id);
     const user = await requireUser(userId);
-    const order = await db.orm.public.Order.where({ id }).first();
-    if (!order) {
-      throw new NotFoundException('Заказ не найден');
-    }
 
     if (user.role === 'CLIENT') {
-      const client = await db.orm.public.Client.where({
-        userId: user.id,
-      }).first();
-      if (!client || order.clientId !== client.id) {
-        throw new ForbiddenException('Нет доступа к заказу');
-      }
       if (dto.status !== 'CANCELED' || order.status !== 'NEW') {
-        throw new ForbiddenException(
-          'Клиент может отменить только новый заказ',
-        );
+        throw new ForbiddenException('Клиент может отменить только новый заказ');
       }
+    } else if (!NEXT_STATUSES[order.status]?.includes(dto.status)) {
+      throw new BadRequestException(
+        `Нельзя сменить статус ${order.status} на ${dto.status}`,
+      );
     }
 
     return db.orm.public.Order.where({ id }).update({ status: dto.status });

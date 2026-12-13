@@ -1,19 +1,16 @@
 const API_URL = "http://localhost:3000";
 
-const getUserIdHeader = () => {
+const getToken = () => {
   try {
-    const raw = localStorage.getItem("user");
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed?.userId ? {"x-user-id": parsed.userId} : {};
+    return JSON.parse(localStorage.getItem("user"))?.token;
   } catch {
-    return {};
+    return undefined;
   }
 };
 
-export const fetchApi = async (path, method = "GET", body) => {
+export const fetchApi = async (path, method = "GET", body, token = getToken()) => {
   const headers = {
-    ...getUserIdHeader(),
+    ...(token ? {Authorization: `Bearer ${token}`} : {}),
     ...(body !== undefined ? {"Content-Type": "application/json"} : {}),
   };
 
@@ -24,6 +21,11 @@ export const fetchApi = async (path, method = "GET", body) => {
   });
 
   if (!res.ok) {
+    // токен просрочен или аккаунт удалён: выходим
+    if (res.status === 401 && token && !path.startsWith("auth/")) {
+      localStorage.removeItem("user");
+      window.location.assign("/");
+    }
     let errorMessage = `${res.status} - ${res.statusText}`;
     try {
       const errorData = await res.json();
@@ -43,15 +45,8 @@ export const fetchApi = async (path, method = "GET", body) => {
   return text ? JSON.parse(text) : null;
 };
 
-const fetchProfileByUserId = async (userId) => {
-  const res = await fetch(`${API_URL}/user/profile`, {
-    headers: {"x-user-id": userId},
-  });
-  if (!res.ok) throw new Error("Не удалось загрузить профиль");
-  return res.json();
-};
-
-const mapProfileToSession = (profileData) => ({
+const mapProfileToSession = (profileData, token) => ({
+  token,
   id: profileData.profile.id,
   userId: profileData.id,
   email: profileData.email,
@@ -65,35 +60,30 @@ export const loginApi = async (expectedRole, email, password) => {
   try {
     const authData = await fetchApi("auth/login", "POST", {email, password});
     if (authData.role !== expectedRole) return null;
-    const profileData = await fetchProfileByUserId(authData.userId);
-    return mapProfileToSession(profileData);
+    const {accessToken} = authData;
+    const profileData = await fetchApi("user/profile", "GET", undefined, accessToken);
+    return mapProfileToSession(profileData, accessToken);
   } catch {
     return null;
   }
 };
 
-export const registerUserApi = async (name, email, password) => {
-  const data = await fetchApi("auth/register", "POST", {
-    name,
-    email,
-    password,
-    role: "CLIENT",
-  });
-  return {
-    id: data.client.id,
-    userId: data.user.id,
-    email: data.user.email,
-    role: "user",
-    name: data.client.name,
-  };
+// регистрация не выдаёт токен, поэтому сразу после неё логинимся
+const registerAndLogin = async (dto) => {
+  await fetchApi("auth/register", "POST", dto);
+  const session = await loginApi(dto.role, dto.email, dto.password);
+  if (!session) throw new Error("Аккаунт создан, но войти не удалось. Войдите вручную.");
+  return session;
 };
+
+export const registerUserApi = (name, email, password) =>
+  registerAndLogin({name, email, password, role: "CLIENT"});
 
 export const registerCompanyApi = async (name, email, password, description, imageUrl = "") => {
   if (description.trim().length < 50) {
     throw new Error("Описание должно содержать не менее 50 символов!");
   }
-
-  const data = await fetchApi("auth/register", "POST", {
+  return registerAndLogin({
     name,
     email,
     password,
@@ -101,16 +91,6 @@ export const registerCompanyApi = async (name, email, password, description, ima
     description,
     ...(imageUrl.trim() ? {imageUrl: imageUrl.trim()} : {}),
   });
-
-  return {
-    id: data.company.id,
-    userId: data.user.id,
-    email: data.user.email,
-    role: "company",
-    name: data.company.name,
-    description: data.company.description ?? "",
-    imageUrl: data.company.imageUrl ?? "",
-  };
 };
 
 export const updateCompanyApi = (updatedData) => {

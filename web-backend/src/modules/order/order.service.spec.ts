@@ -309,33 +309,54 @@ describe('OrderService', () => {
   });
 
   describe('updateStatus', () => {
-    it('разрешает компании переводить заказ в статус COOKING', async () => {
-      const order = { id: 'order-1', clientId: mockClient.id, status: 'NEW' };
-      const updatedOrder = { ...order, status: 'COOKING' };
-      const updateMock = vi.fn().mockResolvedValue(updatedOrder);
-
+    const order = {
+      id: 'order-1',
+      clientId: mockClient.id,
+      status: 'NEW',
+      positions: [{ productId: 'prod-1' }],
+    };
+    const found = (value: unknown) =>
+      ({
+        include: vi.fn().mockReturnValue({
+          first: vi.fn().mockResolvedValue(value),
+        }),
+      }) as never;
+    const asCompany = (productId: string) => {
       vi.mocked(requireUser).mockResolvedValue(mockCompanyUser as never);
-      vi.mocked(db.orm.public.Order.where)
-        .mockReturnValueOnce({
-          first: vi.fn().mockResolvedValue(order),
-        } as never)
-        .mockReturnValueOnce({ update: updateMock } as never);
+      vi.mocked(db.orm.public.Company.where).mockReturnValue({
+        first: vi.fn().mockResolvedValue({ id: 'company-1' }),
+      } as never);
+      vi.mocked(db.orm.public.Product.where).mockReturnValue({
+        all: vi.fn().mockResolvedValue([{ id: productId }]),
+      } as never);
+    };
 
-      const result = await orderService.updateStatus('user-2', 'order-1', {
+    it('разрешает компании переводить свой заказ в COOKING', async () => {
+      const update = vi.fn().mockResolvedValue({ ...order, status: 'COOKING' });
+      asCompany('prod-1');
+      vi.mocked(db.orm.public.Order.where)
+        .mockReturnValueOnce(found(order))
+        .mockReturnValueOnce({ update } as never);
+
+      await orderService.updateStatus('user-2', 'order-1', {
         status: 'COOKING',
       });
 
-      expect(result).toEqual(updatedOrder);
-      expect(updateMock).toHaveBeenCalledWith({ status: 'COOKING' });
+      expect(update).toHaveBeenCalledWith({ status: 'COOKING' });
+    });
+
+    it('запрещает компании менять чужой заказ', async () => {
+      asCompany('other-product');
+      vi.mocked(db.orm.public.Order.where).mockReturnValue(found(order));
+
+      await expect(
+        orderService.updateStatus('user-2', 'order-1', { status: 'COOKING' }),
+      ).rejects.toThrow(ForbiddenException);
     });
 
     it('запрещает клиенту ставить статус COOKING', async () => {
-      const order = { id: 'order-1', clientId: mockClient.id, status: 'NEW' };
-
       vi.mocked(requireUser).mockResolvedValue(mockClientUser as never);
-      vi.mocked(db.orm.public.Order.where).mockReturnValue({
-        first: vi.fn().mockResolvedValue(order),
-      } as never);
+      vi.mocked(db.orm.public.Order.where).mockReturnValue(found(order));
       vi.mocked(db.orm.public.Client.where).mockReturnValue({
         first: vi.fn().mockResolvedValue(mockClient),
       } as never);
@@ -347,9 +368,7 @@ describe('OrderService', () => {
 
     it('выбрасывает NotFoundException, если заказ не найден', async () => {
       vi.mocked(requireUser).mockResolvedValue(mockCompanyUser as never);
-      vi.mocked(db.orm.public.Order.where).mockReturnValue({
-        first: vi.fn().mockResolvedValue(null),
-      } as never);
+      vi.mocked(db.orm.public.Order.where).mockReturnValue(found(null));
 
       await expect(
         orderService.updateStatus('user-2', 'missing-id', {

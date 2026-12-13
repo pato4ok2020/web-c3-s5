@@ -1,24 +1,26 @@
-import { Body, Controller, Delete, Get, Headers, Put } from '@nestjs/common';
-import { ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import { JwtGuard, UserId } from '../../common/jwt.guard.js';
+import { Body, Controller, Delete, Get, UseGuards, Put } from '@nestjs/common';
+import { ApiOperation, ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { UpdateUserDto } from './user.dto.js';
 import { UserService } from './user.service.js';
 
 @ApiTags('User')
-@ApiSecurity('x-user-id')
+@ApiBearerAuth()
+@UseGuards(JwtGuard)
 @Controller('user')
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
   @Get('profile')
   @ApiOperation({ summary: 'Просмотр своего профиля' })
-  getProfile(@Headers('x-user-id') userId?: string) {
+  getProfile(@UserId() userId: string) {
     return this.userService.getProfile(userId);
   }
 
   @Put('profile')
   @ApiOperation({ summary: 'Обновление данных своего аккаунта' })
   updateProfile(
-    @Headers('x-user-id') userId: string | undefined,
+    @UserId() userId: string,
     @Body() dto: UpdateUserDto,
   ) {
     return this.userService.updateProfile(userId, dto);
@@ -26,7 +28,7 @@ export class UserController {
 
   @Delete('profile')
   @ApiOperation({ summary: 'Удаление своего аккаунта' })
-  deleteProfile(@Headers('x-user-id') userId?: string) {
+  deleteProfile(@UserId() userId: string) {
     return this.userService.deleteProfile(userId);
   }
 }
