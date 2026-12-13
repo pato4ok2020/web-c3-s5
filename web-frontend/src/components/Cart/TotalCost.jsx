@@ -1,17 +1,15 @@
-import { useContext } from 'react';
-import { CartContext } from '../../context/CartContext';
-import { formatMoney } from '../../utils/utils';
+import {useContext} from "react";
+import {CartContext} from "../../context/CartContext";
+import {formatMoney} from "../../utils/utils";
 
-const TotalCost = ({ totalCost }) => {
-  const { isOrdering, placeOrder } = useContext(CartContext);
+const TotalCost = ({companyId, totalCost}) => {
+  const {orderingId, placeOrder} = useContext(CartContext);
 
   return (
     <div className="cart-subtotal">
-      <div className="cart-total">
-        <strong>Общая сумма: {formatMoney(totalCost)} BYN</strong>
-      </div>
-      <button className="order-btn" onClick={placeOrder} disabled={isOrdering}>
-        {isOrdering ? 'Оформление...' : 'Оформить заказ'}
+      <strong className="cart-total">Итого: {formatMoney(totalCost)} BYN</strong>
+      <button className="order-btn" onClick={() => placeOrder(companyId)} disabled={orderingId !== null}>
+        {orderingId === companyId ? "Оформление..." : "Оформить заказ"}
       </button>
     </div>
   );

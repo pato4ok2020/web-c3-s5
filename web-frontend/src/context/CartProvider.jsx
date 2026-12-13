@@ -1,105 +1,75 @@
-import { useContext, useState } from 'react';
-import { CartContext } from './CartContext';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AppContext } from './AppContext';
-import { checkoutOrderApi, fetchApi, getCartApi, removeFromCartApi, updateCartItemApi } from '../api/api';
-import { groupByCompany } from '../utils/utils';
+import {useContext, useState} from "react";
+import {useQuery, useQueryClient} from "@tanstack/react-query";
+import {CartContext} from "./CartContext";
+import {AppContext} from "./AppContext";
+import {checkoutOrderApi, fetchApi, getCartApi, removeFromCartApi, updateCartItemApi} from "../api/api";
+import {groupByCompany} from "../utils/utils";
+import {showToast} from "../utils/toast";
 
-export const CartProvider = ({ children }) => {
-  const [address, setAddress] = useState('');
-  const [isOrdering, setIsOrdering] = useState(false);
-  const [orderSuccess, setOrderSuccess] = useState(false);
-  const [orderError, setOrderError] = useState('');
-  const { user } = useContext(AppContext);
+export const CartProvider = ({children}) => {
+  const [address, setAddress] = useState("");
+  const [orderingId, setOrderingId] = useState(null);
+  const {user} = useContext(AppContext);
   const queryClient = useQueryClient();
+  const enabled = Boolean(user?.id);
 
-  const { data: cart, isLoading: isLoadingCart } = useQuery({
-    queryKey: [`cart${user.id}`],
-    queryFn: getCartApi,
-    enabled: Boolean(user?.id),
+  const {data: cart, isLoading: loadingCart} = useQuery({
+    queryKey: [`cart${user.id}`], queryFn: getCartApi, enabled,
   });
-
-  const { data: products = [], isLoading: isLoadingProducts } = useQuery({
-    queryKey: ['products_all'],
-    queryFn: () => fetchApi('product'),
-    enabled: Boolean(user?.id),
+  const {data: products = [], isLoading: loadingProducts} = useQuery({
+    queryKey: ["products_all"], queryFn: () => fetchApi("product"), enabled,
   });
-
-  const { data: companies = [], isLoading: isLoadingCompanies } = useQuery({
-    queryKey: ['companies'],
-    queryFn: () => fetchApi('company'),
-    enabled: Boolean(user?.id),
+  const {data: companies = [], isLoading: loadingCompanies} = useQuery({
+    queryKey: ["companies"], queryFn: () => fetchApi("company"), enabled,
   });
-
-  const isLoading = isLoadingCart || isLoadingProducts || isLoadingCompanies;
 
   const cartItems = (cart?.positions ?? [])
-    .map((position) => {
-      const product = products.find((item) => item.id === position.productId);
-      return product ? { ...position, product } : null;
-    })
-    .filter(Boolean);
+    .map((position) => ({...position, product: products.find((item) => item.id === position.productId)}))
+    .filter((item) => item.product);
 
-  const cartItemsGroupByCompany = groupByCompany(cartItems, companies);
+  const refreshCart = () => queryClient.invalidateQueries({queryKey: [`cart${user.id}`]});
 
-  const totalCost = cartItems.reduce((acc, cartItem) => acc + cartItem.product.cost * cartItem.amount, 0);
-
-  const updateAmount = async (cartItem, delta) => {
-    const newAmount = cartItem.amount + delta;
-    if (newAmount <= 0) {
-      await removeFromCartApi(cartItem.id);
-    } else {
-      if (delta > 0 && newAmount > cartItem.product.amount) {
-        setOrderError(`Нельзя добавить больше — на складе только ${cartItem.product.amount} шт.`);
-        return;
-      }
-      setOrderError('');
-      await updateCartItemApi(cartItem.id, newAmount);
-    }
-    await queryClient.invalidateQueries({ queryKey: [`cart${user.id}`] });
-  };
-
-  const removeItem = async (positionId) => {
-    await removeFromCartApi(positionId);
-    await queryClient.invalidateQueries({ queryKey: [`cart${user.id}`] });
-  };
-
-  const placeOrder = async () => {
-    if (!address.trim()) {
-      setOrderError('Укажите адрес доставки!');
-      return;
-    }
-
-    setIsOrdering(true);
-    setOrderError('');
-
+  const run = async (action) => {
     try {
-      await checkoutOrderApi(address);
-      await queryClient.invalidateQueries({ queryKey: [`cart${user.id}`] });
-      await queryClient.invalidateQueries({ queryKey: [`orders_user${user.id}`] });
-      setAddress('');
-      setOrderSuccess(true);
-      setTimeout(() => setOrderSuccess(false), 3000);
+      await action();
     } catch (err) {
-      setOrderError(err.message || 'Ошибка оформления заказа');
-    } finally {
-      setIsOrdering(false);
+      showToast(err.message);
     }
+    await refreshCart();
+  };
+
+  const removeItem = (positionId) => run(() => removeFromCartApi(positionId));
+
+  const updateAmount = (item, delta) => {
+    const amount = item.amount + delta;
+    if (amount <= 0) return removeItem(item.id);
+    if (delta > 0 && amount > item.product.amount) {
+      return showToast(`На складе только ${item.product.amount} шт.`);
+    }
+    return run(() => updateCartItemApi(item.id, amount));
+  };
+
+  const placeOrder = async (companyId) => {
+    if (!address.trim()) return showToast("Укажите адрес доставки");
+    setOrderingId(companyId);
+    await run(async () => {
+      await checkoutOrderApi(address, companyId);
+      await queryClient.invalidateQueries({queryKey: [`orders_user${user.id}`]});
+      showToast("Заказ оформлен", "success");
+    });
+    setOrderingId(null);
   };
 
   return (
     <CartContext.Provider
       value={{
         user,
-        isLoading,
+        isLoading: loadingCart || loadingProducts || loadingCompanies,
         cartItems,
-        cartItemsGroupByCompany,
-        totalCost,
+        cartItemsGroupByCompany: groupByCompany(cartItems, companies),
         address,
         setAddress,
-        isOrdering,
-        orderSuccess,
-        orderError,
+        orderingId,
         updateAmount,
         removeItem,
         placeOrder,

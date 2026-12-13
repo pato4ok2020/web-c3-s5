@@ -28,6 +28,10 @@ export class UpdateCartPositionDto {
 }
 
 export class CheckoutOrderDto {
+  @ApiProperty({ example: 'uuid-компании' })
+  @IsUUID()
+  companyId: string;
+
   @ApiProperty({ example: 'г. Москва, ул. Тверская, д. 1, кв. 10' })
   @IsString()
   @IsNotEmpty()

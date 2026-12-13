@@ -16,6 +16,7 @@ vi.mock('../../common/auth-context.js', () => ({
 
 vi.mock('../../prisma/db.js', () => ({
   db: {
+    transaction: vi.fn(),
     orm: {
       public: {
         Order: {
@@ -58,7 +59,7 @@ describe('OrderService', () => {
 
   beforeEach(() => {
     orderService = new OrderService();
-    vi.clearAllMocks();
+    vi.resetAllMocks();
   });
 
   describe('getCart', () => {
@@ -243,72 +244,57 @@ describe('OrderService', () => {
   });
 
   describe('checkout', () => {
-    it('оформляет заказ и переводит статус из CART в NEW', async () => {
-      const cart = {
-        id: 'order-1',
-        clientId: mockClient.id,
-        status: 'CART',
-        positions: [{ id: 'pos-1', productId: 'prod-1', amount: 1, cost: 590 }],
-      };
-      const updatedOrder = {
-        ...cart,
-        status: 'NEW',
-        address: 'г. Москва, ул. Ленина, 10',
-      };
-      const updateMock = vi.fn().mockResolvedValue(updatedOrder);
-
+    const cart = {
+      id: 'cart-1',
+      positions: [
+        { id: 'pos-1', productId: 'prod-1' },
+        { id: 'pos-2', productId: 'prod-2' },
+      ],
+    };
+    const dto = { companyId: 'company-1', address: 'ул. Ленина, 10' };
+    const setup = (companyProducts: { id: string }[]) => {
       vi.mocked(requireClient).mockResolvedValue({
         user: mockClientUser as never,
         client: mockClient as never,
       });
-      vi.mocked(db.orm.public.Order.where)
-        .mockReturnValueOnce({
-          include: vi.fn().mockReturnValue({
-            first: vi.fn().mockResolvedValue(cart),
-          }),
-        } as never)
-        .mockReturnValueOnce({
-          first: vi.fn().mockResolvedValue(null),
-        } as never)
-        .mockReturnValueOnce({
-          update: updateMock,
-        } as never);
-
-      const result = await orderService.checkout('user-1', {
-        address: 'г. Москва, ул. Ленина, 10',
-      });
-
-      expect(result).toEqual(updatedOrder);
-      expect(updateMock).toHaveBeenCalledWith({
-        address: 'г. Москва, ул. Ленина, 10',
-        status: 'NEW',
-        number: expect.any(String),
-      });
-    });
-
-    it('выбрасывает BadRequestException при оформлении пустой корзины', async () => {
-      const emptyCart = {
-        id: 'order-1',
-        clientId: mockClient.id,
-        status: 'CART',
-        positions: [],
-      };
-
-      vi.mocked(requireClient).mockResolvedValue({
-        user: mockClientUser as never,
-        client: mockClient as never,
-      });
-      vi.mocked(db.orm.public.Order.where).mockReturnValue({
+      vi.mocked(db.orm.public.Order.where).mockReturnValueOnce({
         include: vi.fn().mockReturnValue({
-          first: vi.fn().mockResolvedValue(emptyCart),
+          first: vi.fn().mockResolvedValue(cart),
         }),
       } as never);
+      vi.mocked(db.orm.public.Product.where).mockReturnValue({
+        all: vi.fn().mockResolvedValue(companyProducts),
+      } as never);
+    };
 
-      await expect(
-        orderService.checkout('user-1', {
-          address: 'г. Москва, ул. Ленина, 10',
-        }),
-      ).rejects.toThrow(BadRequestException);
+    it('переносит в новый заказ только товары выбранной компании', async () => {
+      const update = vi.fn();
+      setup([{ id: 'prod-1' }]);
+      vi.mocked(db.orm.public.Order.where).mockReturnValueOnce({
+        first: vi.fn().mockResolvedValue(null),
+      } as never);
+      vi.mocked(db.transaction).mockImplementation(((
+        run: (tx: unknown) => unknown,
+      ) => run(db)) as never);
+      vi.mocked(db.orm.public.Order.create).mockResolvedValue({
+        id: 'order-new',
+      } as never);
+      vi.mocked(db.orm.public.OrderPosition.where).mockReturnValue({
+        update,
+      } as never);
+
+      await orderService.checkout('user-1', dto);
+
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(update).toHaveBeenCalledWith({ orderId: 'order-new' });
+    });
+
+    it('выбрасывает BadRequestException, если товаров компании нет', async () => {
+      setup([]);
+
+      await expect(orderService.checkout('user-1', dto)).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 

@@ -4,6 +4,7 @@ import {AppProvider} from "./context/AppProvider";
 import {CompanyProvider} from "./context/CompanyProvider";
 import CurrentUser from "./components/User/CurrentUser";
 import BackButton from "./components/Common/BackButton";
+import Toaster from "./components/Common/Toaster";
 
 import Companies from "./components/Companies/Companies";
 import Company from "./components/Companies/Company";
@@ -59,6 +60,7 @@ const App = () => (
             <Route path="/company_office" element={<CompanyOffice />} />
             <Route path="/client_office" element={<ClientOffice />} />
           </Routes>
+          <Toaster />
         </BrowserRouter>
       </CompanyProvider>
     </AppProvider>

@@ -42,8 +42,11 @@ describe('ProductService', () => {
         { id: 'prod-1', name: 'Пицца Маргарита', isAvailable: true },
       ];
       const allMock = vi.fn().mockResolvedValue(products);
-      vi.mocked(db.orm.public.Product.where).mockReturnValue({
+      const includeMock = vi.fn().mockReturnValue({
         all: allMock,
+      });
+      vi.mocked(db.orm.public.Product.where).mockReturnValue({
+        include: includeMock,
       } as never);
 
       const result = await productService.findAll('company-1', 'cat-1', 'true');
@@ -54,6 +57,7 @@ describe('ProductService', () => {
         categoryId: 'cat-1',
         isAvailable: true,
       });
+      expect(includeMock).toHaveBeenCalledWith('company');
     });
   });
 

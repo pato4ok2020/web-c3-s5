@@ -97,17 +97,6 @@ export class OrderService {
     }
 
     const cart = await this.getOrCreateCart(client.id);
-    const firstPosition = cart.positions[0];
-    if (firstPosition) {
-      const firstProduct = await db.orm.public.Product.where({
-        id: firstPosition.productId,
-      }).first();
-      if (firstProduct?.companyId !== product.companyId) {
-        throw new BadRequestException(
-          'В корзине могут быть товары только одной компании',
-        );
-      }
-    }
     const existingPosition = await db.orm.public.OrderPosition.where({
       orderId: cart.id,
       productId: product.id,
@@ -173,18 +162,38 @@ export class OrderService {
     return db.orm.public.OrderPosition.where({ id: positionId }).delete();
   }
 
+  // оформляется только часть корзины: товары одной компании
   async checkout(userId: string | undefined, dto: CheckoutOrderDto) {
     const { client } = await requireClient(userId);
     const cart = await this.getOrCreateCart(client.id);
 
-    if (cart.positions.length === 0) {
-      throw new BadRequestException('Корзина пуста');
+    const products = await db.orm.public.Product.where({
+      companyId: dto.companyId,
+    }).all();
+    const productIds = new Set(products.map((product) => product.id));
+    const positions = cart.positions.filter((position) =>
+      productIds.has(position.productId),
+    );
+
+    if (positions.length === 0) {
+      throw new BadRequestException('В корзине нет товаров этой компании');
     }
 
-    return db.orm.public.Order.where({ id: cart.id }).update({
-      address: dto.address,
-      status: 'NEW',
-      number: await this.generateOrderNumber(),
+    const number = await this.generateOrderNumber();
+
+    return db.transaction(async (tx) => {
+      const order = await tx.orm.public.Order.create({
+        clientId: client.id,
+        status: 'NEW',
+        address: dto.address,
+        number,
+      });
+      for (const position of positions) {
+        await tx.orm.public.OrderPosition.where({ id: position.id }).update({
+          orderId: order.id,
+        });
+      }
+      return order;
     });
   }
 

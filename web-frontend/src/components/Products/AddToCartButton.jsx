@@ -1,22 +1,18 @@
-import { useContext } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AppContext } from '../../context/AppContext';
-import { addToCartApi, getCartApi, removeFromCartApi, updateCartItemApi } from '../../api/api';
+import {useContext} from "react";
+import {useNavigate} from "react-router-dom";
+import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
+import {AppContext} from "../../context/AppContext";
+import {addToCartApi, getCartApi, removeFromCartApi, updateCartItemApi} from "../../api/api";
+import {showToast} from "../../utils/toast";
 
-const AddToCartButton = ({ productId, stock = Infinity }) => {
-  const { user } = useContext(AppContext);
+const AddToCartButton = ({productId, stock = Infinity}) => {
+  const {user} = useContext(AppContext);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const isClient = Boolean(user?.id) && user.role === 'user';
+  const isClient = Boolean(user?.id) && user.role === "user";
   const cartKey = [`cart${user?.id}`];
 
-  const { data: cart } = useQuery({
-    queryKey: cartKey,
-    queryFn: getCartApi,
-    enabled: isClient,
-  });
-
+  const {data: cart} = useQuery({queryKey: cartKey, queryFn: getCartApi, enabled: isClient});
   const position = isClient ? cart?.positions.find((item) => item.productId === productId) : undefined;
 
   const changeAmount = useMutation({
@@ -25,39 +21,39 @@ const AddToCartButton = ({ productId, stock = Infinity }) => {
       if (amount === 0) return removeFromCartApi(position.id);
       return updateCartItemApi(position.id, amount);
     },
-    // кнопки заблокированы, пока корзина не обновится
-    onSettled: () => queryClient.invalidateQueries({ queryKey: cartKey }),
+    onError: (error) => showToast(error.message),
+    onSettled: () => queryClient.invalidateQueries({queryKey: cartKey}),
   });
 
-  const handleAdd = () => {
-    if (!isClient) {
-      navigate('/user_login');
-      return;
-    }
-    changeAmount.mutate(1);
-  };
+  if (!position) {
+    return (
+      <button
+        className="add-to-cart-btn"
+        disabled={changeAmount.isPending}
+        onClick={() => (isClient ? changeAmount.mutate(1) : navigate("/user_login"))}
+      >
+        В корзину
+      </button>
+    );
+  }
 
   return (
-    <div className="cart-control">
-      {position ? (
-        <div className="cart-qty">
-          <button onClick={() => changeAmount.mutate(position.amount - 1)} disabled={changeAmount.isPending}>
-            −
-          </button>
-          <span>{position.amount}</span>
-          <button
-            onClick={() => changeAmount.mutate(position.amount + 1)}
-            disabled={changeAmount.isPending || position.amount >= stock}
-          >
-            +
-          </button>
-        </div>
-      ) : (
-        <button className="add-to-cart-btn" onClick={handleAdd} disabled={changeAmount.isPending}>
-          {changeAmount.isPending ? 'Добавляем...' : '🛒 В корзину'}
-        </button>
-      )}
-      <p className="error-message">{changeAmount.error?.message}</p>
+    <div className="qty-stepper">
+      <button
+        aria-label="Убавить"
+        disabled={changeAmount.isPending}
+        onClick={() => changeAmount.mutate(position.amount - 1)}
+      >
+        −
+      </button>
+      <span>{position.amount}</span>
+      <button
+        aria-label="Добавить"
+        disabled={changeAmount.isPending || position.amount >= stock}
+        onClick={() => changeAmount.mutate(position.amount + 1)}
+      >
+        +
+      </button>
     </div>
   );
 };

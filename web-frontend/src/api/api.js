@@ -127,8 +127,8 @@ export const updateCartItemApi = (positionId, amount) => {
   });
 };
 
-export const checkoutOrderApi = (address) => {
-  return fetchApi("order/cart/checkout", "POST", {address});
+export const checkoutOrderApi = (address, companyId) => {
+  return fetchApi("order/cart/checkout", "POST", {address, companyId});
 };
 
 export const getOrdersApi = () => fetchApi("order");

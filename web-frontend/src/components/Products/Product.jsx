@@ -25,7 +25,7 @@ const Product = (props) => {
         )}
       </div>
       <div className="product-actions">
-        {showCart && amount > 0 && <AddToCartButton productId={id} />}
+        {showCart && amount > 0 && <AddToCartButton productId={id} stock={amount} />}
         {editable && (
           <>
             <button className="edit-btn" onClick={() => onEdit && onEdit(product)}>
