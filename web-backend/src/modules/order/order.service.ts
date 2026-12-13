@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { randomInt } from 'node:crypto';
 import { db } from '../../prisma/db.js';
 import {
   AddCartPositionDto,
@@ -61,6 +62,20 @@ export class OrderService {
     });
 
     return { ...createdCart, positions: [] };
+  }
+
+  // без похожих символов: 0/O и 1/I
+  private async generateOrderNumber() {
+    const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+    for (;;) {
+      const code = Array.from(
+        { length: 6 },
+        () => alphabet[randomInt(alphabet.length)],
+      ).join('');
+      const number = `${code.slice(0, 3)}-${code.slice(3)}`;
+      const taken = await db.orm.public.Order.where({ number }).first();
+      if (!taken) return number;
+    }
   }
 
   async getCart(userId?: string) {
@@ -169,6 +184,7 @@ export class OrderService {
     return db.orm.public.Order.where({ id: cart.id }).update({
       address: dto.address,
       status: 'NEW',
+      number: await this.generateOrderNumber(),
     });
   }
 

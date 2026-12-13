@@ -93,11 +93,13 @@ async function main() {
   });
   const cookingOrder = await db.orm.public.Order.create({
     status: 'COOKING',
+    number: 'K7F-29Q',
     address: 'г. Москва, ул. Ленина, 10, кв. 5',
     clientId: ivan.id,
   });
   const deliveredOrder = await db.orm.public.Order.create({
     status: 'DELIVERED',
+    number: 'M4T-8XR',
     address: 'г. Казань, ул. Баумана, 5, кв. 12',
     clientId: anna.id,
   });

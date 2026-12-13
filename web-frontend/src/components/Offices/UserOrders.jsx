@@ -45,7 +45,7 @@ const UserOrders = () => {
             <li key={order.id} className="order-card">
               <div className="order-header">
                 <span>
-                  <strong>Заказ #{order.id.slice(0, 12).toUpperCase()}</strong>
+                  <strong>Заказ #{order.number ?? order.id.slice(0, 8).toUpperCase()}</strong>
                 </span>
                 <span className={`order-status status-${order.status}`}>
                   {STATUS_LABELS[order.status] || order.status}

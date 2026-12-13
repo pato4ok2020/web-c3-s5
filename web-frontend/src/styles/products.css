@@ -56,7 +56,8 @@
   flex: 1;
 }
 
-.edit-btn, .delete-btn {
+.edit-btn,
+.delete-btn {
   background: transparent;
   border: 1px solid var(--border);
   color: var(--text-muted);
@@ -87,4 +88,38 @@
   border-radius: 12px;
   margin-bottom: 12px;
   background: #f5f5f5;
+}
+
+/* все карточки в списке одной высоты */
+.products-list {
+  grid-auto-rows: 1fr;
+}
+.products-list > li > .product-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.product-actions {
+  margin-top: auto;
+  padding-top: 16px;
+}
+
+/* постоянное место под кнопку и ошибку */
+.cart-control {
+  flex: 1;
+}
+.cart-control .add-to-cart-btn,
+.cart-control .cart-qty {
+  height: 38px;
+}
+.cart-control .add-to-cart-btn {
+  width: 100%;
+}
+.cart-control .cart-qty {
+  justify-content: center;
+}
+.cart-control .error-message {
+  height: 2.8em;
+  line-height: 1.4;
+  overflow: hidden;
 }

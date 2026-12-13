@@ -69,6 +69,7 @@ model Order {
   clientId  Uuid
   client    Client            @relation(fields: [clientId], references: [id])
   status    OrderStatus       @default(CART)
+  number    String?           @unique
   address   String?
   createdAt TimestamptzString @default(now())
   positions OrderPosition[]

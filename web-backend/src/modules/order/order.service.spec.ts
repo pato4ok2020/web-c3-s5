@@ -268,6 +268,9 @@ describe('OrderService', () => {
           }),
         } as never)
         .mockReturnValueOnce({
+          first: vi.fn().mockResolvedValue(null),
+        } as never)
+        .mockReturnValueOnce({
           update: updateMock,
         } as never);
 
@@ -279,6 +282,7 @@ describe('OrderService', () => {
       expect(updateMock).toHaveBeenCalledWith({
         address: 'г. Москва, ул. Ленина, 10',
         status: 'NEW',
+        number: expect.any(String),
       });
     });
 

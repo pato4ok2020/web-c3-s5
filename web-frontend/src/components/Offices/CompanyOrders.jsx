@@ -41,7 +41,7 @@ const CompanyOrders = () => {
           return (
             <li key={order.id} className="order-card">
               <div className="order-header">
-                <strong>Заказ #{order.id.slice(0, 12).toUpperCase()}</strong>
+                <strong>Заказ #{order.number ?? order.id.slice(0, 8).toUpperCase()}</strong>
                 <span>{formatDate(order.createdAt)}</span>
               </div>
               <p>📍 {order.address}</p>
