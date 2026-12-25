@@ -1,3 +1,6 @@
+import { ProductResponse, ProductWithCompanyResponse } from '../../common/responses.js';
+import { errorSchema } from '../../common/error-schema.js';
+import { UuidPipe, OptionalUuidPipe } from '../../common/pipes.js';
 import { JwtGuard, UserId } from '../../common/jwt.guard.js';
 import {
   Body,
@@ -29,40 +32,31 @@ export class ProductController {
   @ApiOperation({ summary: 'Просмотр списка товаров с фильтрацией' })
   @ApiQuery({ name: 'companyId', required: false })
   @ApiQuery({ name: 'categoryId', required: false })
-  @ApiQuery({ name: 'isAvailable', required: false, type: Boolean })
-  @ApiResponse({ status: 200, description: 'Список товаров' })
+  @ApiResponse({ status: 200, description: 'Список товаров', type: ProductWithCompanyResponse, isArray: true })
+  @ApiResponse({ status: 400, schema: errorSchema(400, 'Некорректный формат идентификатора'), description: 'Некорректный формат идентификатора' })
   findAll(
-    @Query('companyId') companyId?: string,
-    @Query('categoryId') categoryId?: string,
-    @Query('isAvailable') isAvailable?: string,
+    @Query('companyId', OptionalUuidPipe) companyId?: string,
+    @Query('categoryId', OptionalUuidPipe) categoryId?: string,
   ) {
-    return this.productService.findAll(companyId, categoryId, isAvailable);
-  }
-
-  @Get(':id')
-  @ApiOperation({ summary: 'Просмотр конкретного товара' })
-  @ApiResponse({ status: 200, description: 'Информация о товаре' })
-  @ApiResponse({ status: 404, description: 'Товар не найден' })
-  findOne(@Param('id') id: string) {
-    return this.productService.findOne(id);
+    return this.productService.findAll(companyId, categoryId);
   }
 
   @Post()
   @ApiBearerAuth()
   @UseGuards(JwtGuard)
   @ApiOperation({ summary: 'Добавление товара (COMPANY)' })
-  @ApiResponse({ status: 201, description: 'Товар успешно добавлен' })
-  @ApiResponse({ status: 400, description: 'Некорректные данные запроса' })
+  @ApiResponse({ status: 201, description: 'Товар успешно добавлен', type: ProductResponse })
+  @ApiResponse({ status: 400, schema: errorSchema(400, 'Некорректные данные запроса'), description: 'Некорректные данные запроса' })
   @ApiResponse({
-    status: 401,
+    status: 401, schema: errorSchema(401, 'Неверный/просроченный токен или пользователь не найден'),
     description: 'Неверный/просроченный токен или пользователь не найден',
   })
   @ApiResponse({
-    status: 403,
+    status: 403, schema: errorSchema(403, 'Доступ разрешён только пользователям с ролью COMPANY'),
     description: 'Доступ разрешён только пользователям с ролью COMPANY',
   })
   @ApiResponse({
-    status: 404,
+    status: 404, schema: errorSchema(404, 'Профиль компании или категория не найдены'),
     description: 'Профиль компании или категория не найдены',
   })
   create(@UserId() userId: string, @Body() dto: CreateProductDto) {
@@ -73,23 +67,23 @@ export class ProductController {
   @ApiBearerAuth()
   @UseGuards(JwtGuard)
   @ApiOperation({ summary: 'Редактирование своего товара (COMPANY)' })
-  @ApiResponse({ status: 200, description: 'Товар успешно обновлён' })
-  @ApiResponse({ status: 400, description: 'Некорректные данные запроса' })
+  @ApiResponse({ status: 200, description: 'Товар успешно обновлён', type: ProductResponse })
+  @ApiResponse({ status: 400, schema: errorSchema(400, 'Некорректные данные запроса'), description: 'Некорректные данные запроса' })
   @ApiResponse({
-    status: 401,
+    status: 401, schema: errorSchema(401, 'Неверный/просроченный токен или пользователь не найден'),
     description: 'Неверный/просроченный токен или пользователь не найден',
   })
   @ApiResponse({
-    status: 403,
+    status: 403, schema: errorSchema(403, 'Нет прав (не COMPANY или товар принадлежит другой компании)'),
     description: 'Нет прав (не COMPANY или товар принадлежит другой компании)',
   })
   @ApiResponse({
-    status: 404,
+    status: 404, schema: errorSchema(404, 'Товар, профиль компании или категория не найдены'),
     description: 'Товар, профиль компании или категория не найдены',
   })
   update(
     @UserId() userId: string,
-    @Param('id') id: string,
+    @Param('id', UuidPipe) id: string,
     @Body() dto: UpdateProductDto,
   ) {
     return this.productService.update(userId, id, dto);
@@ -103,20 +97,22 @@ export class ProductController {
     status: 200,
     description:
       'Товар удалён или снят с продажи (если есть в оформленных заказах)',
+    type: ProductResponse,
   })
+  @ApiResponse({ status: 400, schema: errorSchema(400, 'Некорректный формат идентификатора'), description: 'Некорректный формат идентификатора' })
   @ApiResponse({
-    status: 401,
+    status: 401, schema: errorSchema(401, 'Неверный/просроченный токен или пользователь не найден'),
     description: 'Неверный/просроченный токен или пользователь не найден',
   })
   @ApiResponse({
-    status: 403,
+    status: 403, schema: errorSchema(403, 'Нет прав (не COMPANY или товар принадлежит другой компании)'),
     description: 'Нет прав (не COMPANY или товар принадлежит другой компании)',
   })
   @ApiResponse({
-    status: 404,
+    status: 404, schema: errorSchema(404, 'Товар или профиль компании не найдены'),
     description: 'Товар или профиль компании не найдены',
   })
-  remove(@UserId() userId: string, @Param('id') id: string) {
+  remove(@UserId() userId: string, @Param('id', UuidPipe) id: string) {
     return this.productService.remove(userId, id);
   }
 }

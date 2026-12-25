@@ -101,11 +101,16 @@ export class OrderService {
       productId: product.id,
     }).first();
 
+    const totalAmount = (existingPosition?.amount ?? 0) + dto.amount;
+    if (totalAmount > product.amount) {
+      throw new BadRequestException('Недостаточно товара на складе');
+    }
+
     if (existingPosition) {
       return db.orm.public.OrderPosition.where({
         id: existingPosition.id,
       }).update({
-        amount: existingPosition.amount + dto.amount,
+        amount: totalAmount,
       });
     }
 
@@ -135,6 +140,16 @@ export class OrderService {
     }).first();
     if (!order || order.clientId !== client.id || order.status !== 'CART') {
       throw new ForbiddenException('Нет доступа к этой позиции корзины');
+    }
+
+    const product = await db.orm.public.Product.where({
+      id: position.productId,
+    }).first();
+    if (!product || product.isAvailable === false) {
+      throw new BadRequestException('Товар недоступен');
+    }
+    if (dto.amount > product.amount) {
+      throw new BadRequestException('Недостаточно товара на складе');
     }
 
     return db.orm.public.OrderPosition.where({ id: positionId }).update({
@@ -168,13 +183,27 @@ export class OrderService {
     const products = await db.orm.public.Product.where({
       companyId: dto.companyId,
     }).all();
-    const productIds = new Set(products.map((product) => product.id));
+    const productMap = new Map(
+      products.map((product) => [product.id, product]),
+    );
     const positions = cart.positions.filter((position) =>
-      productIds.has(position.productId),
+      productMap.has(position.productId),
     );
 
     if (positions.length === 0) {
       throw new BadRequestException('В корзине нет товаров этой компании');
+    }
+
+    for (const position of positions) {
+      const product = productMap.get(position.productId)!;
+      if (product.isAvailable === false) {
+        throw new BadRequestException(`Товар «${product.name}» недоступен`);
+      }
+      if (position.amount > product.amount) {
+        throw new BadRequestException(
+          `Недостаточно товара «${product.name}» на складе`,
+        );
+      }
     }
 
     const number = await this.generateOrderNumber();
@@ -187,8 +216,12 @@ export class OrderService {
         number,
       });
       for (const position of positions) {
+        const product = productMap.get(position.productId)!;
         await tx.orm.public.OrderPosition.where({ id: position.id }).update({
           orderId: order.id,
+        });
+        await tx.orm.public.Product.where({ id: product.id }).update({
+          amount: product.amount - position.amount,
         });
       }
       return order;
@@ -203,9 +236,10 @@ export class OrderService {
         userId: user.id,
       }).first();
       if (!client) return [];
-      return db.orm.public.Order.where({ clientId: client.id })
+      const orders = await db.orm.public.Order.where({ clientId: client.id })
         .include('positions')
         .all();
+      return orders.filter((order) => order.status !== 'CART');
     }
 
     const productIds = await this.getCompanyProductIds(user.id);
@@ -249,7 +283,9 @@ export class OrderService {
 
     if (user.role === 'CLIENT') {
       if (dto.status !== 'CANCELED' || order.status !== 'NEW') {
-        throw new ForbiddenException('Клиент может отменить только новый заказ');
+        throw new ForbiddenException(
+          'Клиент может отменить только новый заказ',
+        );
       }
     } else if (!NEXT_STATUSES[order.status]?.includes(dto.status)) {
       throw new BadRequestException(

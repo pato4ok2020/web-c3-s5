@@ -4,6 +4,7 @@ import {AppContext} from "../../context/AppContext";
 import Cart from "../Cart/Cart";
 import UserOrders from "./UserOrders";
 import {CartProvider} from "../../context/CartProvider";
+import AccountSettings from "./AccountSettings";
 
 const ClientOffice = () => {
   const {user} = useContext(AppContext);
@@ -40,6 +41,8 @@ const ClientOffice = () => {
       </CartProvider>
       <hr />
       <UserOrders />
+      <hr />
+      <AccountSettings withName />
     </main>
   );
 };

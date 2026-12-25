@@ -12,7 +12,7 @@ vi.mock('../../prisma/db.js', () => ({
     orm: {
       public: {
         Company: {
-          all: vi.fn(),
+          include: vi.fn(),
           where: vi.fn(),
         },
       },
@@ -28,16 +28,22 @@ describe('CompanyService', () => {
     vi.clearAllMocks();
   });
 
-  it('возвращает список всех компаний', async () => {
+  it('возвращает список всех активных компаний', async () => {
     const companies = [
-      { id: 'company-1', name: 'Пицца Рим' },
-      { id: 'company-2', name: 'Суши Токио' },
+      { id: 'company-1', name: 'Пицца Рим', user: { password: 'hash' } },
+      { id: 'company-2', name: 'Суши Токио', user: { password: 'hash' } },
+      { id: 'company-3', name: 'Удалённая компания', user: { password: '' } },
     ];
-    vi.mocked(db.orm.public.Company.all).mockResolvedValue(companies as never);
+    vi.mocked(db.orm.public.Company.include).mockReturnValue({
+      all: vi.fn().mockResolvedValue(companies),
+    } as never);
 
     const result = await companyService.findAll();
 
-    expect(result).toEqual(companies);
+    expect(result).toEqual([
+      { id: 'company-1', name: 'Пицца Рим' },
+      { id: 'company-2', name: 'Суши Токио' },
+    ]);
   });
 
   it('возвращает конкретную компанию по id', async () => {

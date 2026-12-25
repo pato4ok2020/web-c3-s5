@@ -8,34 +8,47 @@ const getToken = () => {
   }
 };
 
+const STATUS_MESSAGES = {
+  400: "Некорректный запрос",
+  401: "Необходимо войти в систему",
+  403: "Недостаточно прав для этого действия",
+  404: "Ничего не найдено",
+  409: "Конфликт данных",
+  500: "Ошибка сервера. Попробуйте позже",
+};
+const NETWORK_ERROR = "Не удалось связаться с сервером. Проверьте подключение";
+
 export const fetchApi = async (path, method = "GET", body, token = getToken()) => {
   const headers = {
     ...(token ? {Authorization: `Bearer ${token}`} : {}),
     ...(body !== undefined ? {"Content-Type": "application/json"} : {}),
   };
 
-  const res = await fetch(`${API_URL}/${path}`, {
-    method,
-    headers,
-    ...(body !== undefined && {body: JSON.stringify(body)}),
-  });
+  let res;
+  try {
+    res = await fetch(`${API_URL}/${path}`, {
+      method,
+      headers,
+      ...(body !== undefined && {body: JSON.stringify(body)}),
+    });
+  } catch {
+    throw new Error(NETWORK_ERROR);
+  }
 
   if (!res.ok) {
     if (res.status === 401 && token && !path.startsWith("auth/")) {
       localStorage.removeItem("user");
       window.location.assign("/");
     }
-    let errorMessage = `${res.status} - ${res.statusText}`;
-    try {
-      const errorData = await res.json();
-      if (errorData?.message) {
-        errorMessage = Array.isArray(errorData.message)
-          ? errorData.message.join(", ")
-          : errorData.message;
-      }
-    } catch {
-    }
-    throw new Error(errorMessage);
+    const errorData = await res.json().catch(() => null);
+    const apiMessage = Array.isArray(errorData?.message)
+      ? errorData.message.join("; ")
+      : errorData?.message;
+    const fallback =
+      STATUS_MESSAGES[res.status] ?? (res.status >= 500 ? STATUS_MESSAGES[500] : "Произошла ошибка");
+    const error = new Error(apiMessage || fallback);
+    error.status = res.status;
+    throw error;
   }
 
   if (method === "DELETE") return null;
@@ -61,8 +74,9 @@ export const loginApi = async (expectedRole, email, password) => {
     const {accessToken} = authData;
     const profileData = await fetchApi("user/profile", "GET", undefined, accessToken);
     return mapProfileToSession(profileData, accessToken);
-  } catch {
-    return null;
+  } catch (error) {
+    if (error.status === 401) return null;
+    throw error;
   }
 };
 
@@ -155,3 +169,16 @@ export const updateProductApi = (productId, data) => {
     ...(data.imageUrl?.trim() ? {imageUrl: data.imageUrl.trim()} : {}),
   });
 };
+
+export const updateReviewApi = (reviewId, text, rate) =>
+  fetchApi(`review/${reviewId}`, "PUT", {text, rate: Number(rate)});
+
+export const deleteReviewApi = (reviewId) => fetchApi(`review/${reviewId}`, "DELETE");
+
+export const createCategoryApi = (name) => fetchApi("category", "POST", {name});
+
+export const updateAccountApi = (data) => fetchApi("user/profile", "PUT", data);
+
+export const deleteAccountApi = () => fetchApi("user/profile", "DELETE");
+
+export const cancelOrderApi = (orderId) => updateOrderStatusApi(orderId, "CANCELED");

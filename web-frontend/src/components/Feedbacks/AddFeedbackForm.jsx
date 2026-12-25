@@ -31,8 +31,8 @@ const AddFeedbackForm = (props) => {
       setText('');
       setRating('5');
       await queryClient.invalidateQueries({ queryKey: [`review`] });
-    } catch {
-      setError('Не удалось отправить отзыв');
+    } catch (err) {
+      setError(err.message || 'Не удалось отправить отзыв');
     } finally {
       setSending(false);
     }

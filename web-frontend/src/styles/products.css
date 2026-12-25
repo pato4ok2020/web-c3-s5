@@ -61,3 +61,8 @@
 }
 .delete-btn:hover { border-color: var(--error); color: var(--error); }
 .edit-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+.products-filter {
+  max-width: 320px;
+  margin-bottom: 24px;
+}

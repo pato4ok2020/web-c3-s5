@@ -1,23 +1,30 @@
 import {useParams} from "react-router-dom";
+import {useQuery} from "@tanstack/react-query";
+import {fetchApi} from "../../api/api";
 import {calcCompanyRating, NO_IMAGE_URL} from "../../utils/utils";
 import CompanyRating from "./CompanyRating";
 import Feedbacks from "../Feedbacks/Feedbacks";
 import ProductsList from "../Products/ProductsList";
-import {useContext} from "react";
-import {CompanyContext} from "../../context/CompanyContext";
 
 const Company = () => {
   const {id: companyId} = useParams();
 
   const {
-    loadingCompanies,
-    errorCompanies,
-    feedbacks,
-    companies,
-    loadingFeedbacks,
-  } = useContext(CompanyContext);
+    data: company,
+    isLoading: loadingCompany,
+    error: errorCompany,
+  } = useQuery({
+    queryKey: ["companies", companyId],
+    queryFn: () => fetchApi(`company/${companyId}`),
+    retry: false,
+  });
 
-  if (loadingCompanies) {
+  const {data: feedbacks = [], isLoading: loadingFeedbacks} = useQuery({
+    queryKey: ["review", companyId],
+    queryFn: () => fetchApi(`company/${companyId}/review`),
+  });
+
+  if (loadingCompany) {
     return (
       <main>
         <h2>Загрузка...</h2>
@@ -25,23 +32,14 @@ const Company = () => {
     );
   }
 
-  if (errorCompanies) {
+  if (errorCompany) {
     return (
       <main>
-        <h2>Не удалось получить список компаний</h2>
+        <h2>{errorCompany.status === 404 ? "Компания не найдена" : errorCompany.message}</h2>
       </main>
     );
   }
 
-  if (!companies || companies.length === 0) {
-    return (
-      <main>
-        <h2>Компаний пока нет</h2>
-      </main>
-    );
-  }
-
-  const company = companies.find((item) => item.id === companyId);
   if (!company) {
     return (
       <main>
@@ -50,10 +48,7 @@ const Company = () => {
     );
   }
 
-  const companyFeedbacks = feedbacks
-    ? feedbacks.filter((feedback) => feedback.companyId === companyId)
-    : [];
-  const rating = feedbacks ? calcCompanyRating(feedbacks, companyId) : undefined;
+  const rating = calcCompanyRating(feedbacks);
 
   const handleImageError = (e) => {
     e.target.onerror = null;
@@ -81,7 +76,7 @@ const Company = () => {
         {loadingFeedbacks ? (
           <p>Загрузка отзывов...</p>
         ) : (
-          <Feedbacks feedbacks={companyFeedbacks} companyId={companyId} />
+          <Feedbacks feedbacks={feedbacks} companyId={companyId} />
         )}
       </section>
     </main>

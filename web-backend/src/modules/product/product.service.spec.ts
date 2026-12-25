@@ -49,13 +49,12 @@ describe('ProductService', () => {
         include: includeMock,
       } as never);
 
-      const result = await productService.findAll('company-1', 'cat-1', 'true');
+      const result = await productService.findAll('company-1', 'cat-1');
 
       expect(result).toEqual(products);
       expect(db.orm.public.Product.where).toHaveBeenCalledWith({
         companyId: 'company-1',
         categoryId: 'cat-1',
-        isAvailable: true,
       });
       expect(includeMock).toHaveBeenCalledWith('company');
     });

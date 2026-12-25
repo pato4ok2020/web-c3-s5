@@ -37,8 +37,8 @@ const EditCompanyForm = ({ company, onClose, onUpdate }) => {
         }
       }
       onClose();
-    } catch {
-      setError('Не удалось обновить профиль');
+    } catch (err) {
+      setError(err.message || 'Не удалось обновить профиль');
     } finally {
       setLoading(false);
     }

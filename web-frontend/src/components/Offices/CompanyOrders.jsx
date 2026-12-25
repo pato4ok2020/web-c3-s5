@@ -1,3 +1,4 @@
+import { showToast } from '../../utils/toast';
 import { useContext } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppContext } from '../../context/AppContext';
@@ -21,7 +22,11 @@ const CompanyOrders = () => {
   });
 
   const changeStatus = async (orderId, status) => {
-    await updateOrderStatusApi(orderId, status);
+    try {
+      await updateOrderStatusApi(orderId, status);
+    } catch (err) {
+      showToast(err.message);
+    }
     await queryClient.invalidateQueries({ queryKey: [`orders_company${user.id}`] });
   };
 

@@ -10,16 +10,13 @@ import { requireCompany } from '../../common/auth-context.js';
 
 @Injectable()
 export class ProductService {
-  findAll(companyId?: string, categoryId?: string, isAvailable?: string) {
-    const filter: Record<string, string | boolean> = {};
+  findAll(companyId?: string, categoryId?: string) {
+    const filter: Record<string, string> = {};
     if (companyId) {
       filter.companyId = companyId;
     }
     if (categoryId) {
       filter.categoryId = categoryId;
-    }
-    if (isAvailable !== undefined) {
-      filter.isAvailable = isAvailable === 'true';
     }
 
     return db.orm.public.Product.where(filter).include('company').all();

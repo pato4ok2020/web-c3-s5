@@ -120,7 +120,7 @@ describe('OrderService', () => {
 
     it('выбрасывает UnauthorizedException, если пользователь не авторизован', async () => {
       vi.mocked(requireClient).mockRejectedValue(
-        new UnauthorizedException('Заголовок x-user-id обязателен'),
+        new UnauthorizedException('Необходимо войти в систему'),
       );
 
       await expect(orderService.getCart(undefined)).rejects.toThrow(
@@ -131,7 +131,7 @@ describe('OrderService', () => {
 
   describe('addCartPosition', () => {
     it('добавляет новый товар в корзину', async () => {
-      const product = { id: 'prod-1', cost: 590 };
+      const product = { id: 'prod-1', cost: 590, amount: 10, isAvailable: true };
       const cart = {
         id: 'order-1',
         clientId: mockClient.id,
@@ -180,7 +180,7 @@ describe('OrderService', () => {
     });
 
     it('увеличивает количество, если товар уже есть в корзине', async () => {
-      const product = { id: 'prod-1', cost: 590 };
+      const product = { id: 'prod-1', cost: 590, amount: 10, isAvailable: true };
       const cart = {
         id: 'order-1',
         clientId: mockClient.id,
@@ -247,12 +247,19 @@ describe('OrderService', () => {
     const cart = {
       id: 'cart-1',
       positions: [
-        { id: 'pos-1', productId: 'prod-1' },
-        { id: 'pos-2', productId: 'prod-2' },
+        { id: 'pos-1', productId: 'prod-1', amount: 1 },
+        { id: 'pos-2', productId: 'prod-2', amount: 1 },
       ],
     };
     const dto = { companyId: 'company-1', address: 'ул. Ленина, 10' };
-    const setup = (companyProducts: { id: string }[]) => {
+    const setup = (
+      companyProducts: {
+        id: string;
+        name?: string;
+        amount?: number;
+        isAvailable?: boolean;
+      }[],
+    ) => {
       vi.mocked(requireClient).mockResolvedValue({
         user: mockClientUser as never,
         client: mockClient as never,
@@ -262,14 +269,17 @@ describe('OrderService', () => {
           first: vi.fn().mockResolvedValue(cart),
         }),
       } as never);
-      vi.mocked(db.orm.public.Product.where).mockReturnValue({
+      vi.mocked(db.orm.public.Product.where).mockReturnValueOnce({
         all: vi.fn().mockResolvedValue(companyProducts),
       } as never);
     };
 
     it('переносит в новый заказ только товары выбранной компании', async () => {
       const update = vi.fn();
-      setup([{ id: 'prod-1' }]);
+      const productUpdate = vi.fn();
+      setup([
+        { id: 'prod-1', name: 'Пицца Маргарита', amount: 10, isAvailable: true },
+      ]);
       vi.mocked(db.orm.public.Order.where).mockReturnValueOnce({
         first: vi.fn().mockResolvedValue(null),
       } as never);
@@ -282,11 +292,15 @@ describe('OrderService', () => {
       vi.mocked(db.orm.public.OrderPosition.where).mockReturnValue({
         update,
       } as never);
+      vi.mocked(db.orm.public.Product.where).mockReturnValueOnce({
+        update: productUpdate,
+      } as never);
 
       await orderService.checkout('user-1', dto);
 
       expect(update).toHaveBeenCalledTimes(1);
       expect(update).toHaveBeenCalledWith({ orderId: 'order-new' });
+      expect(productUpdate).toHaveBeenCalledWith({ amount: 9 });
     });
 
     it('выбрасывает BadRequestException, если товаров компании нет', async () => {

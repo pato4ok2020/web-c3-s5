@@ -8,7 +8,7 @@ export class CreateReviewDto {
   @Max(5)
   rate: number;
 
-  @ApiPropertyOptional({ example: 'Очень вкусная пицца!' })
+  @ApiPropertyOptional({ type: String, nullable: true, example: 'Очень вкусная пицца!' })
   @IsOptional()
   @IsString()
   text?: string;
@@ -22,7 +22,7 @@ export class UpdateReviewDto {
   @Max(5)
   rate?: number;
 
-  @ApiPropertyOptional({ example: 'Доставка чуть задержалась' })
+  @ApiPropertyOptional({ type: String, nullable: true, example: 'Доставка чуть задержалась' })
   @IsOptional()
   @IsString()
   text?: string;

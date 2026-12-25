@@ -8,12 +8,12 @@ export class UpdateCompanyDto {
   @IsNotEmpty()
   name?: string;
 
-  @ApiPropertyOptional({ example: 'Итальянская пицца на дровах' })
+  @ApiPropertyOptional({ type: String, nullable: true, example: 'Итальянская пицца на дровах' })
   @IsOptional()
   @IsString()
   description?: string;
 
-  @ApiPropertyOptional({ example: 'https://example.com/pizza.png' })
+  @ApiPropertyOptional({ type: String, nullable: true, example: 'https://example.com/pizza.png' })
   @IsOptional()
   @IsUrl()
   imageUrl?: string;

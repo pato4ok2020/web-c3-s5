@@ -3,15 +3,26 @@ import { fetchApi } from '../../api/api';
 import Product from './Product';
 
 const ProductsList = (props) => {
-  const { companyId, showCart, editable, onEdit, onDelete } = props;
+  const { companyId, categoryId, showCart, editable, onEdit, onDelete } = props;
 
   const {
     data: products,
     isLoading,
     error,
   } = useQuery({
-    queryKey: companyId ? [`products_company${companyId}`] : ['products_all'],
-    queryFn: companyId ? () => fetchApi(`product?companyId=${companyId}`) : () => fetchApi('product'),
+    queryKey: companyId
+      ? [`products_company${companyId}`]
+      : categoryId
+        ? ['products_all', categoryId]
+        : ['products_all'],
+    queryFn: () =>
+      fetchApi(
+        companyId
+          ? `product?companyId=${companyId}`
+          : categoryId
+            ? `product?categoryId=${categoryId}`
+            : 'product',
+      ),
   });
 
   if (isLoading) return <p>Загрузка продуктов...</p>;

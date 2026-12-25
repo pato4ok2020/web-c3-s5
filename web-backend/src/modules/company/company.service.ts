@@ -6,8 +6,11 @@ import { requireCompany } from '../../common/auth-context.js';
 
 @Injectable()
 export class CompanyService {
-  findAll() {
-    return db.orm.public.Company.all();
+  async findAll() {
+    const companies = await db.orm.public.Company.include('user').all();
+    return companies
+      .filter((company) => company.user.password !== '')
+      .map(({ user: _user, ...company }) => company);
   }
 
   async findOne(id: string) {

@@ -1,5 +1,7 @@
+import { CategoryResponse } from '../../common/responses.js';
+import { errorSchema } from '../../common/error-schema.js';
 import { JwtGuard, UserId } from '../../common/jwt.guard.js';
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -16,36 +18,28 @@ export class CategoryController {
 
   @Get()
   @ApiOperation({ summary: 'Просмотр списка всех категорий' })
-  @ApiResponse({ status: 200, description: 'Список всех категорий' })
+  @ApiResponse({ status: 200, description: 'Список всех категорий', type: CategoryResponse, isArray: true })
   findAll() {
     return this.categoryService.findAll();
-  }
-
-  @Get(':id')
-  @ApiOperation({ summary: 'Просмотр конкретной категории' })
-  @ApiResponse({ status: 200, description: 'Данные категории' })
-  @ApiResponse({ status: 404, description: 'Категория не найдена' })
-  findOne(@Param('id') id: string) {
-    return this.categoryService.findOne(id);
   }
 
   @Post()
   @ApiBearerAuth()
   @UseGuards(JwtGuard)
   @ApiOperation({ summary: 'Создание новой категории (COMPANY)' })
-  @ApiResponse({ status: 201, description: 'Категория успешно создана' })
-  @ApiResponse({ status: 400, description: 'Некорректные данные запроса' })
+  @ApiResponse({ status: 201, description: 'Категория успешно создана', type: CategoryResponse })
+  @ApiResponse({ status: 400, schema: errorSchema(400, 'Некорректные данные запроса'), description: 'Некорректные данные запроса' })
   @ApiResponse({
-    status: 401,
+    status: 401, schema: errorSchema(401, 'Неверный/просроченный токен или пользователь не найден'),
     description: 'Неверный/просроченный токен или пользователь не найден',
   })
   @ApiResponse({
-    status: 403,
+    status: 403, schema: errorSchema(403, 'Доступ разрешён только пользователям с ролью COMPANY'),
     description: 'Доступ разрешён только пользователям с ролью COMPANY',
   })
-  @ApiResponse({ status: 404, description: 'Профиль компании не найден' })
+  @ApiResponse({ status: 404, schema: errorSchema(404, 'Профиль компании не найден'), description: 'Профиль компании не найден' })
   @ApiResponse({
-    status: 409,
+    status: 409, schema: errorSchema(409, 'Категория с таким названием уже существует'),
     description: 'Категория с таким названием уже существует',
   })
   create(@UserId() userId: string, @Body() dto: CreateCategoryDto) {

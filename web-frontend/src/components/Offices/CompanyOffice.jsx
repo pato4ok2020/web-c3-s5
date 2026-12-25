@@ -3,11 +3,14 @@ import {Link, useNavigate} from "react-router-dom";
 import {AppContext} from "../../context/AppContext";
 import {useQueryClient} from "@tanstack/react-query";
 import {deleteProductApi} from "../../api/api";
+import {showToast} from "../../utils/toast";
 import ProductsList from "../Products/ProductsList";
 import AddProductForm from "../Products/AddProductForm";
+import CategoryCreateForm from "../Products/CategoryCreateForm";
 import EditProductForm from "../Products/EditProductForm";
 import CompanyOrders from "./CompanyOrders";
 import EditCompanyForm from "./EditCompanyForm";
+import AccountSettings from "./AccountSettings";
 
 const CompanyOffice = () => {
   const {user, setUser} = useContext(AppContext);
@@ -43,8 +46,12 @@ const CompanyOffice = () => {
 
   const handleDelete = async (productId) => {
     if (!confirm("Удалить продукт?")) return;
-    await deleteProductApi(productId);
-    await queryClient.invalidateQueries({queryKey: [`products_company${user.id}`]});
+    try {
+      await deleteProductApi(productId);
+      await queryClient.invalidateQueries({queryKey: [`products_company${user.id}`]});
+    } catch (err) {
+      showToast(err.message);
+    }
   };
 
   const handleCompanyUpdate = (updatedUser) => {
@@ -85,7 +92,10 @@ const CompanyOffice = () => {
         </div>
 
         {showAddForm && (
-          <AddProductForm companyId={user.id} onClose={() => setShowAddForm(false)} />
+          <>
+            <CategoryCreateForm />
+            <AddProductForm companyId={user.id} onClose={() => setShowAddForm(false)} />
+          </>
         )}
 
         {editingProduct && (
@@ -110,6 +120,10 @@ const CompanyOffice = () => {
       <section className="office-section">
         <CompanyOrders />
       </section>
+
+      <hr />
+
+      <AccountSettings />
     </main>
   );
 };

@@ -1,12 +1,24 @@
 import { useContext } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppContext } from '../../context/AppContext';
-import { fetchApi, getOrdersApi } from '../../api/api';
+import { cancelOrderApi, fetchApi, getOrdersApi } from '../../api/api';
+import { showToast } from '../../utils/toast';
 import { formatDate, formatMoney, STATUS_LABELS } from '../../utils/utils';
 import CompanyLink from '../Companies/CompanyLink';
 
 const UserOrders = () => {
   const { user } = useContext(AppContext);
+  const queryClient = useQueryClient();
+
+  const cancelOrder = async (orderId) => {
+    if (!confirm('Отменить заказ?')) return;
+    try {
+      await cancelOrderApi(orderId);
+      await queryClient.invalidateQueries({ queryKey: [`orders_user${user.id}`] });
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
 
   const { data: orders, isLoading } = useQuery({
     queryKey: [`orders_user${user.id}`],
@@ -72,6 +84,11 @@ const UserOrders = () => {
               <p className="order-total">
                 <strong>Итого: {formatMoney(orderTotal)} BYN</strong>
               </p>
+              {order.status === 'NEW' && (
+                <button className="delete-btn" onClick={() => cancelOrder(order.id)}>
+                  Отменить заказ
+                </button>
+              )}
             </li>
           );
         })}

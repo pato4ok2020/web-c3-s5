@@ -7,7 +7,7 @@ import { db } from '../prisma/db.js';
 
 export async function requireUser(userId?: string) {
   if (!userId) {
-    throw new UnauthorizedException('Заголовок x-user-id обязателен');
+    throw new UnauthorizedException('Необходимо войти в систему');
   }
 
   const user = await db.orm.public.User.where({ id: userId }).first();

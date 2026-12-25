@@ -1,173 +1,513 @@
-#!/usr/bin/env python3
-"""Запускать ПОСЛЕ fix_security.py из корня проекта: python3 fix_delete.py"""
-import re
 from pathlib import Path
 
-if not Path('src/common/password.ts').exists():
-    raise SystemExit('Сначала запусти fix_security.py из корня проекта')
-
-out = {}
+ROOT = Path(".")
 
 
-def sub(path, pattern, repl, flags=0):
-    text = out.get(path) or Path(path).read_text(encoding='utf-8')
-    text, n = re.subn(pattern, repl, text, flags=flags)
-    if not n:
-        raise SystemExit(f'{path}: не найдено {pattern!r}. Ничего не изменено.')
-    out[path] = text
+def replace_exact(rel_path: str, old: str, new: str) -> None:
+    path = ROOT / rel_path
+    content = path.read_text(encoding="utf-8")
+    if new in content:
+        print(f"[SKIP] {rel_path}: изменение уже применено")
+        return
+    if old not in content:
+        raise RuntimeError(f"[ERROR] {rel_path}: не найден ожидаемый фрагмент:\n{old}")
+    updated = content.replace(old, new, 1)
+    path.write_text(updated, encoding="utf-8")
+    print(f"[OK]   {rel_path}")
 
 
-p = 'src/modules/user/user.service.ts'
-sub(p, r'@Injectable\(\)',
-    "const ACTIVE_STATUSES = ['NEW', 'COOKING', 'DELIVERING'];\n\n@Injectable()")
-sub(p, r'  async deleteProfile\(.*\Z', r'''  async deleteProfile(userId?: string) {
-    const user = await requireUser(userId);
+def main() -> None:
+    # 1. GET / — добавить type: String в Swagger
+    replace_exact(
+        "src/app.controller.ts",
+        "@ApiResponse({ status: 200, description: 'Сервис работает' })",
+        "@ApiResponse({ status: 200, description: 'Сервис работает', type: String })",
+    )
 
-    return db.transaction(async (tx) => {
-      let keepHistory = false;
+    # 2. Swagger 400 на эндпоинтах с UuidPipe / OptionalUuidPipe
+    replace_exact(
+        "src/modules/company/company.controller.ts",
+        "  @ApiResponse({ status: 200, description: 'Информация о компании', type: CompanyResponse })\n"
+        "  @ApiResponse({ status: 404, schema: errorSchema(404, 'Компания не найдена'), description: 'Компания не найдена' })",
+        "  @ApiResponse({ status: 200, description: 'Информация о компании', type: CompanyResponse })\n"
+        "  @ApiResponse({ status: 400, schema: errorSchema(400, 'Некорректный формат идентификатора'), description: 'Некорректный формат идентификатора' })\n"
+        "  @ApiResponse({ status: 404, schema: errorSchema(404, 'Компания не найдена'), description: 'Компания не найдена' })",
+    )
 
-      if (user.role === 'CLIENT') {
-        const client = await tx.orm.public.Client.where({
-          userId: user.id,
-        }).first();
+    replace_exact(
+        "src/modules/product/product.controller.ts",
+        "  @ApiResponse({ status: 200, description: 'Список товаров', type: ProductWithCompanyResponse, isArray: true })\n"
+        "  findAll(",
+        "  @ApiResponse({ status: 200, description: 'Список товаров', type: ProductWithCompanyResponse, isArray: true })\n"
+        "  @ApiResponse({ status: 400, schema: errorSchema(400, 'Некорректный формат идентификатора'), description: 'Некорректный формат идентификатора' })\n"
+        "  findAll(",
+    )
 
-        if (client) {
-          const orders = await tx.orm.public.Order.where({
-            clientId: client.id,
-          }).all();
-          if (orders.some((o) => ACTIVE_STATUSES.includes(o.status))) {
-            throw new ConflictException('Сначала завершите активные заказы');
-          }
+    replace_exact(
+        "src/modules/product/product.controller.ts",
+        "  @ApiResponse({\n"
+        "    status: 200,\n"
+        "    description:\n"
+        "      'Товар удалён или снят с продажи (если есть в оформленных заказах)',\n"
+        "    type: ProductResponse,\n"
+        "  })\n"
+        "  @ApiResponse({\n"
+        "    status: 401, schema: errorSchema(401, 'Неверный/просроченный токен или пользователь не найден'),",
+        "  @ApiResponse({\n"
+        "    status: 200,\n"
+        "    description:\n"
+        "      'Товар удалён или снят с продажи (если есть в оформленных заказах)',\n"
+        "    type: ProductResponse,\n"
+        "  })\n"
+        "  @ApiResponse({ status: 400, schema: errorSchema(400, 'Некорректный формат идентификатора'), description: 'Некорректный формат идентификатора' })\n"
+        "  @ApiResponse({\n"
+        "    status: 401, schema: errorSchema(401, 'Неверный/просроченный токен или пользователь не найден'),",
+    )
 
-          for (const cart of orders.filter((o) => o.status === 'CART')) {
-            await tx.orm.public.OrderPosition.where({
-              orderId: cart.id,
-            }).deleteAll();
-            await tx.orm.public.Order.where({ id: cart.id }).delete();
-          }
-          await tx.orm.public.Review.where({ clientId: client.id }).deleteAll();
+    replace_exact(
+        "src/modules/order/order.controller.ts",
+        "  @Delete('cart/position/:id')\n"
+        "  @ApiOperation({ summary: 'Удаление позиции из корзины (CLIENT)' })\n"
+        "  @ApiResponse({ status: 200, description: 'Позиция удалена из корзины', type: OrderPositionResponse })\n"
+        "  @ApiResponse({\n"
+        "    status: 401,",
+        "  @Delete('cart/position/:id')\n"
+        "  @ApiOperation({ summary: 'Удаление позиции из корзины (CLIENT)' })\n"
+        "  @ApiResponse({ status: 200, description: 'Позиция удалена из корзины', type: OrderPositionResponse })\n"
+        "  @ApiResponse({ status: 400, schema: errorSchema(400, 'Некорректный формат идентификатора'), description: 'Некорректный формат идентификатора' })\n"
+        "  @ApiResponse({\n"
+        "    status: 401,",
+    )
 
-          keepHistory = orders.some((o) => o.status !== 'CART');
-          if (keepHistory) {
-            await tx.orm.public.Client.where({ id: client.id }).update({
-              name: 'Удалённый пользователь',
-            });
-          } else {
-            await tx.orm.public.Client.where({ id: client.id }).delete();
-          }
-        }
-      } else {
-        const company = await tx.orm.public.Company.where({
-          userId: user.id,
-        }).first();
+    replace_exact(
+        "src/modules/review/review.controller.ts",
+        "  @Get('company/:companyId/review')\n"
+        "  @ApiOperation({ summary: 'Просмотр отзывов о компании' })\n"
+        "  @ApiResponse({ status: 200, description: 'Список отзывов о компании', type: ReviewWithClientResponse, isArray: true })\n"
+        "  findByCompany(",
+        "  @Get('company/:companyId/review')\n"
+        "  @ApiOperation({ summary: 'Просмотр отзывов о компании' })\n"
+        "  @ApiResponse({ status: 200, description: 'Список отзывов о компании', type: ReviewWithClientResponse, isArray: true })\n"
+        "  @ApiResponse({ status: 400, schema: errorSchema(400, 'Некорректный формат идентификатора'), description: 'Некорректный формат идентификатора' })\n"
+        "  findByCompany(",
+    )
 
-        if (company) {
-          const products = await tx.orm.public.Product.where({
-            companyId: company.id,
-          }).all();
+    replace_exact(
+        "src/modules/review/review.controller.ts",
+        "  @Delete('review/:id')\n"
+        "  @ApiBearerAuth()\n"
+        "  @UseGuards(JwtGuard)\n"
+        "  @ApiOperation({ summary: 'Удаление своего отзыва (CLIENT)' })\n"
+        "  @ApiResponse({ status: 200, description: 'Отзыв успешно удалён', type: ReviewResponse })\n"
+        "  @ApiResponse({\n"
+        "    status: 401,",
+        "  @Delete('review/:id')\n"
+        "  @ApiBearerAuth()\n"
+        "  @UseGuards(JwtGuard)\n"
+        "  @ApiOperation({ summary: 'Удаление своего отзыва (CLIENT)' })\n"
+        "  @ApiResponse({ status: 200, description: 'Отзыв успешно удалён', type: ReviewResponse })\n"
+        "  @ApiResponse({ status: 400, schema: errorSchema(400, 'Некорректный формат идентификатора'), description: 'Некорректный формат идентификатора' })\n"
+        "  @ApiResponse({\n"
+        "    status: 401,",
+    )
 
-          const cartPositionIds: string[] = [];
-          for (const product of products) {
-            const positions = await tx.orm.public.OrderPosition.where({
-              productId: product.id,
-            })
-              .include('order')
-              .all();
+    # 3. nullable: true в опциональных DTO-полях
+    replace_exact(
+        "src/modules/company/company.dto.ts",
+        "  @ApiPropertyOptional({ example: 'Итальянская пицца на дровах' })",
+        "  @ApiPropertyOptional({ type: String, nullable: true, example: 'Итальянская пицца на дровах' })",
+    )
+    replace_exact(
+        "src/modules/company/company.dto.ts",
+        "  @ApiPropertyOptional({ example: 'https://example.com/pizza.png' })",
+        "  @ApiPropertyOptional({ type: String, nullable: true, example: 'https://example.com/pizza.png' })",
+    )
 
-            for (const position of positions) {
-              if (ACTIVE_STATUSES.includes(position.order.status)) {
-                throw new ConflictException('Сначала завершите активные заказы');
-              }
-              if (position.order.status === 'CART') {
-                cartPositionIds.push(position.id);
-              } else {
-                keepHistory = true;
-              }
-            }
-          }
+    replace_exact(
+        "src/modules/product/product.dto.ts",
+        "  @ApiPropertyOptional({ example: 'https://example.com/pepperoni.png' })\n"
+        "  @IsOptional()\n"
+        "  @IsUrl()\n"
+        "  imageUrl?: string;\n\n"
+        "  @ApiPropertyOptional({ example: true })\n"
+        "  @IsOptional()\n"
+        "  @IsBoolean()\n"
+        "  isAvailable?: boolean;\n"
+        "}\n\n"
+        "export class UpdateProductDto {",
+        "  @ApiPropertyOptional({ type: String, nullable: true, example: 'https://example.com/pepperoni.png' })\n"
+        "  @IsOptional()\n"
+        "  @IsUrl()\n"
+        "  imageUrl?: string;\n\n"
+        "  @ApiPropertyOptional({ example: true })\n"
+        "  @IsOptional()\n"
+        "  @IsBoolean()\n"
+        "  isAvailable?: boolean;\n"
+        "}\n\n"
+        "export class UpdateProductDto {",
+    )
+    replace_exact(
+        "src/modules/product/product.dto.ts",
+        "  @ApiPropertyOptional({ example: 'https://example.com/pepperoni.png' })\n"
+        "  @IsOptional()\n"
+        "  @IsUrl()\n"
+        "  imageUrl?: string;\n\n"
+        "  @ApiPropertyOptional({ example: true })\n"
+        "  @IsOptional()\n"
+        "  @IsBoolean()\n"
+        "  isAvailable?: boolean;\n"
+        "}",
+        "  @ApiPropertyOptional({ type: String, nullable: true, example: 'https://example.com/pepperoni.png' })\n"
+        "  @IsOptional()\n"
+        "  @IsUrl()\n"
+        "  imageUrl?: string;\n\n"
+        "  @ApiPropertyOptional({ example: true })\n"
+        "  @IsOptional()\n"
+        "  @IsBoolean()\n"
+        "  isAvailable?: boolean;\n"
+        "}",
+    )
 
-          for (const id of cartPositionIds) {
-            await tx.orm.public.OrderPosition.where({ id }).delete();
-          }
-          await tx.orm.public.Review.where({
-            companyId: company.id,
-          }).deleteAll();
+    replace_exact(
+        "src/modules/review/review.dto.ts",
+        "  @ApiPropertyOptional({ example: 'Очень вкусная пицца!' })",
+        "  @ApiPropertyOptional({ type: String, nullable: true, example: 'Очень вкусная пицца!' })",
+    )
+    replace_exact(
+        "src/modules/review/review.dto.ts",
+        "  @ApiPropertyOptional({ example: 'Доставка чуть задержалась' })",
+        "  @ApiPropertyOptional({ type: String, nullable: true, example: 'Доставка чуть задержалась' })",
+    )
 
-          if (keepHistory) {
-            for (const product of products) {
-              await tx.orm.public.Product.where({ id: product.id }).update({
-                isAvailable: false,
-              });
-            }
-            await tx.orm.public.Company.where({ id: company.id }).update({
-              name: 'Удалённая компания',
-              description: null,
-              imageUrl: null,
-            });
-          } else {
-            await tx.orm.public.Product.where({
-              companyId: company.id,
-            }).deleteAll();
-            await tx.orm.public.Company.where({ id: company.id }).delete();
-          }
-        }
-      }
+    # 4. Устаревшее сообщение про x-user-id
+    replace_exact(
+        "src/common/auth-context.ts",
+        "    throw new UnauthorizedException('Заголовок x-user-id обязателен');",
+        "    throw new UnauthorizedException('Необходимо войти в систему');",
+    )
 
-      if (keepHistory) {
-        // историю заказов не трогаем: стираем личные данные и запрещаем вход
-        await tx.orm.public.User.where({ id: user.id }).update({
-          email: `deleted-${user.id}@deleted.local`,
-          password: '',
-        });
-      } else {
-        await tx.orm.public.User.where({ id: user.id }).delete();
-      }
+    # 5. Битый JSON в теле запроса -> 400 вместо 500
+    replace_exact(
+        "src/common/logging/all-exceptions.filter.ts",
+        "    } else {\n"
+        "      const err = exception as { code?: string; cause?: { code?: string } };",
+        "    } else if (\n"
+        "      exception instanceof SyntaxError &&\n"
+        "      'status' in exception &&\n"
+        "      (exception as { status?: number }).status === 400\n"
+        "    ) {\n"
+        "      statusCode = HttpStatus.BAD_REQUEST;\n"
+        "      message = 'Некорректный JSON в теле запроса';\n"
+        "    } else {\n"
+        "      const err = exception as { code?: string; cause?: { code?: string } };",
+    )
 
-      return { deleted: true };
-    });
-  }
-}
-''', re.S)
+    # 6. OrderService: проверка остатков (amount), isAvailable при checkout, фильтр CART в GET /order
+    replace_exact(
+        "src/modules/order/order.service.ts",
+        "    const cart = await this.getOrCreateCart(client.id);\n"
+        "    const existingPosition = await db.orm.public.OrderPosition.where({\n"
+        "      orderId: cart.id,\n"
+        "      productId: product.id,\n"
+        "    }).first();\n\n"
+        "    if (existingPosition) {\n"
+        "      return db.orm.public.OrderPosition.where({\n"
+        "        id: existingPosition.id,\n"
+        "      }).update({\n"
+        "        amount: existingPosition.amount + dto.amount,\n"
+        "      });\n"
+        "    }",
+        "    const cart = await this.getOrCreateCart(client.id);\n"
+        "    const existingPosition = await db.orm.public.OrderPosition.where({\n"
+        "      orderId: cart.id,\n"
+        "      productId: product.id,\n"
+        "    }).first();\n\n"
+        "    const totalAmount = (existingPosition?.amount ?? 0) + dto.amount;\n"
+        "    if (totalAmount > product.amount) {\n"
+        "      throw new BadRequestException('Недостаточно товара на складе');\n"
+        "    }\n\n"
+        "    if (existingPosition) {\n"
+        "      return db.orm.public.OrderPosition.where({\n"
+        "        id: existingPosition.id,\n"
+        "      }).update({\n"
+        "        amount: totalAmount,\n"
+        "      });\n"
+        "    }",
+    )
 
-sub('src/common/auth-context.ts', r'if \(!user\) \{', 'if (!user || !user.password) {')
+    replace_exact(
+        "src/modules/order/order.service.ts",
+        "    const products = await db.orm.public.Product.where({\n"
+        "      companyId: dto.companyId,\n"
+        "    }).all();\n"
+        "    const productIds = new Set(products.map((product) => product.id));\n"
+        "    const positions = cart.positions.filter((position) =>\n"
+        "      productIds.has(position.productId),\n"
+        "    );\n\n"
+        "    if (positions.length === 0) {\n"
+        "      throw new BadRequestException('В корзине нет товаров этой компании');\n"
+        "    }\n\n"
+        "    const number = await this.generateOrderNumber();\n\n"
+        "    return db.transaction(async (tx) => {\n"
+        "      const order = await tx.orm.public.Order.create({\n"
+        "        clientId: client.id,\n"
+        "        status: 'NEW',\n"
+        "        address: dto.address,\n"
+        "        number,\n"
+        "      });\n"
+        "      for (const position of positions) {\n"
+        "        await tx.orm.public.OrderPosition.where({ id: position.id }).update({\n"
+        "          orderId: order.id,\n"
+        "        });\n"
+        "      }\n"
+        "      return order;\n"
+        "    });",
+        "    const products = await db.orm.public.Product.where({\n"
+        "      companyId: dto.companyId,\n"
+        "    }).all();\n"
+        "    const productMap = new Map(products.map((product) => [product.id, product]));\n"
+        "    const positions = cart.positions.filter((position) =>\n"
+        "      productMap.has(position.productId),\n"
+        "    );\n\n"
+        "    if (positions.length === 0) {\n"
+        "      throw new BadRequestException('В корзине нет товаров этой компании');\n"
+        "    }\n\n"
+        "    for (const position of positions) {\n"
+        "      const product = productMap.get(position.productId)!;\n"
+        "      if (product.isAvailable === false) {\n"
+        "        throw new BadRequestException(`Товар «${product.name}» недоступен`);\n"
+        "      }\n"
+        "      if (position.amount > product.amount) {\n"
+        "        throw new BadRequestException(\n"
+        "          `Недостаточно товара «${product.name}» на складе`,\n"
+        "        );\n"
+        "      }\n"
+        "    }\n\n"
+        "    const number = await this.generateOrderNumber();\n\n"
+        "    return db.transaction(async (tx) => {\n"
+        "      const order = await tx.orm.public.Order.create({\n"
+        "        clientId: client.id,\n"
+        "        status: 'NEW',\n"
+        "        address: dto.address,\n"
+        "        number,\n"
+        "      });\n"
+        "      for (const position of positions) {\n"
+        "        const product = productMap.get(position.productId)!;\n"
+        "        await tx.orm.public.OrderPosition.where({ id: position.id }).update({\n"
+        "          orderId: order.id,\n"
+        "        });\n"
+        "        await tx.orm.public.Product.where({ id: product.id }).update({\n"
+        "          amount: product.amount - position.amount,\n"
+        "        });\n"
+        "      }\n"
+        "      return order;\n"
+        "    });",
+    )
 
-p = 'src/modules/product/product.service.ts'
-sub(p, r'(const \{ company \} = await requireCompany\(userId\);\n)(\s+return db\.orm\.public\.Product\.create)',
-    r'\1    await this.checkCategory(dto.categoryId);\n\2')
-sub(p, r'(\n\n)(    return db\.orm\.public\.Product\.where\(\{ id \}\)\.update\()',
-    r'\1    if (dto.categoryId !== undefined) {\n      await this.checkCategory(dto.categoryId);\n    }\n\n\2')
-sub(p, r'return db\.orm\.public\.Product\.where\(\{ id \}\)\.delete\(\);\s+\}\s+\}\s*\Z',
-    r'''const positions = await db.orm.public.OrderPosition.where({
-      productId: id,
-    })
-      .include('order')
-      .all();
+    replace_exact(
+        "src/modules/order/order.service.ts",
+        "    if (user.role === 'CLIENT') {\n"
+        "      const client = await db.orm.public.Client.where({\n"
+        "        userId: user.id,\n"
+        "      }).first();\n"
+        "      if (!client) return [];\n"
+        "      return db.orm.public.Order.where({ clientId: client.id })\n"
+        "        .include('positions')\n"
+        "        .all();\n"
+        "    }",
+        "    if (user.role === 'CLIENT') {\n"
+        "      const client = await db.orm.public.Client.where({\n"
+        "        userId: user.id,\n"
+        "      }).first();\n"
+        "      if (!client) return [];\n"
+        "      const orders = await db.orm.public.Order.where({ clientId: client.id })\n"
+        "        .include('positions')\n"
+        "        .all();\n"
+        "      return orders.filter((order) => order.status !== 'CART');\n"
+        "    }",
+    )
 
-    let inHistory = false;
-    for (const position of positions) {
-      if (position.order.status === 'CART') {
-        await db.orm.public.OrderPosition.where({ id: position.id }).delete();
-      } else {
-        inHistory = true;
-      }
-    }
+    # 7. Обновить тесты order.service.spec.ts под новые проверки
+    replace_exact(
+        "src/modules/order/order.service.spec.ts",
+        "        new UnauthorizedException('Заголовок x-user-id обязателен'),",
+        "        new UnauthorizedException('Необходимо войти в систему'),",
+    )
 
-    // товар из оформленных заказов не удаляем, а снимаем с продажи
-    if (inHistory) {
-      return db.orm.public.Product.where({ id }).update({ isAvailable: false });
-    }
-    return db.orm.public.Product.where({ id }).delete();
-  }
+    replace_exact(
+        "src/modules/order/order.service.spec.ts",
+        "    it('добавляет новый товар в корзину', async () => {\n"
+        "      const product = { id: 'prod-1', cost: 590 };",
+        "    it('добавляет новый товар в корзину', async () => {\n"
+        "      const product = { id: 'prod-1', cost: 590, amount: 10, isAvailable: true };",
+    )
 
-  private async checkCategory(id: string) {
-    const category = await db.orm.public.Category.where({ id }).first();
-    if (!category) {
-      throw new NotFoundException('Категория не найдена');
-    }
-  }
-}
-''')
+    replace_exact(
+        "src/modules/order/order.service.spec.ts",
+        "    it('увеличивает количество, если товар уже есть в корзине', async () => {\n"
+        "      const product = { id: 'prod-1', cost: 590 };",
+        "    it('увеличивает количество, если товар уже есть в корзине', async () => {\n"
+        "      const product = { id: 'prod-1', cost: 590, amount: 10, isAvailable: true };",
+    )
 
-for path, text in out.items():
-    Path(path).write_text(text, encoding='utf-8')
-    print('изменён', path)
+    replace_exact(
+        "src/modules/order/order.service.spec.ts",
+        "  describe('checkout', () => {\n"
+        "    const cart = {\n"
+        "      id: 'cart-1',\n"
+        "      positions: [\n"
+        "        { id: 'pos-1', productId: 'prod-1' },\n"
+        "        { id: 'pos-2', productId: 'prod-2' },\n"
+        "      ],\n"
+        "    };\n"
+        "    const dto = { companyId: 'company-1', address: 'ул. Ленина, 10' };\n"
+        "    const setup = (companyProducts: { id: string }[]) => {\n"
+        "      vi.mocked(requireClient).mockResolvedValue({\n"
+        "        user: mockClientUser as never,\n"
+        "        client: mockClient as never,\n"
+        "      });\n"
+        "      vi.mocked(db.orm.public.Order.where).mockReturnValueOnce({\n"
+        "        include: vi.fn().mockReturnValue({\n"
+        "          first: vi.fn().mockResolvedValue(cart),\n"
+        "        }),\n"
+        "      } as never);\n"
+        "      vi.mocked(db.orm.public.Product.where).mockReturnValue({\n"
+        "        all: vi.fn().mockResolvedValue(companyProducts),\n"
+        "      } as never);\n"
+        "    };\n\n"
+        "    it('переносит в новый заказ только товары выбранной компании', async () => {\n"
+        "      const update = vi.fn();\n"
+        "      setup([{ id: 'prod-1' }]);\n"
+        "      vi.mocked(db.orm.public.Order.where).mockReturnValueOnce({\n"
+        "        first: vi.fn().mockResolvedValue(null),\n"
+        "      } as never);\n"
+        "      vi.mocked(db.transaction).mockImplementation(((\n"
+        "        run: (tx: unknown) => unknown,\n"
+        "      ) => run(db)) as never);\n"
+        "      vi.mocked(db.orm.public.Order.create).mockResolvedValue({\n"
+        "        id: 'order-new',\n"
+        "      } as never);\n"
+        "      vi.mocked(db.orm.public.OrderPosition.where).mockReturnValue({\n"
+        "        update,\n"
+        "      } as never);\n\n"
+        "      await orderService.checkout('user-1', dto);\n\n"
+        "      expect(update).toHaveBeenCalledTimes(1);\n"
+        "      expect(update).toHaveBeenCalledWith({ orderId: 'order-new' });\n"
+        "    });",
+        "  describe('checkout', () => {\n"
+        "    const cart = {\n"
+        "      id: 'cart-1',\n"
+        "      positions: [\n"
+        "        { id: 'pos-1', productId: 'prod-1', amount: 1 },\n"
+        "        { id: 'pos-2', productId: 'prod-2', amount: 1 },\n"
+        "      ],\n"
+        "    };\n"
+        "    const dto = { companyId: 'company-1', address: 'ул. Ленина, 10' };\n"
+        "    const setup = (\n"
+        "      companyProducts: {\n"
+        "        id: string;\n"
+        "        name?: string;\n"
+        "        amount?: number;\n"
+        "        isAvailable?: boolean;\n"
+        "      }[],\n"
+        "    ) => {\n"
+        "      vi.mocked(requireClient).mockResolvedValue({\n"
+        "        user: mockClientUser as never,\n"
+        "        client: mockClient as never,\n"
+        "      });\n"
+        "      vi.mocked(db.orm.public.Order.where).mockReturnValueOnce({\n"
+        "        include: vi.fn().mockReturnValue({\n"
+        "          first: vi.fn().mockResolvedValue(cart),\n"
+        "        }),\n"
+        "      } as never);\n"
+        "      vi.mocked(db.orm.public.Product.where).mockReturnValueOnce({\n"
+        "        all: vi.fn().mockResolvedValue(companyProducts),\n"
+        "      } as never);\n"
+        "    };\n\n"
+        "    it('переносит в новый заказ только товары выбранной компании', async () => {\n"
+        "      const update = vi.fn();\n"
+        "      const productUpdate = vi.fn();\n"
+        "      setup([\n"
+        "        { id: 'prod-1', name: 'Пицца Маргарита', amount: 10, isAvailable: true },\n"
+        "      ]);\n"
+        "      vi.mocked(db.orm.public.Order.where).mockReturnValueOnce({\n"
+        "        first: vi.fn().mockResolvedValue(null),\n"
+        "      } as never);\n"
+        "      vi.mocked(db.transaction).mockImplementation(((\n"
+        "        run: (tx: unknown) => unknown,\n"
+        "      ) => run(db)) as never);\n"
+        "      vi.mocked(db.orm.public.Order.create).mockResolvedValue({\n"
+        "        id: 'order-new',\n"
+        "      } as never);\n"
+        "      vi.mocked(db.orm.public.OrderPosition.where).mockReturnValue({\n"
+        "        update,\n"
+        "      } as never);\n"
+        "      vi.mocked(db.orm.public.Product.where).mockReturnValueOnce({\n"
+        "        update: productUpdate,\n"
+        "      } as never);\n\n"
+        "      await orderService.checkout('user-1', dto);\n\n"
+        "      expect(update).toHaveBeenCalledTimes(1);\n"
+        "      expect(update).toHaveBeenCalledWith({ orderId: 'order-new' });\n"
+        "      expect(productUpdate).toHaveBeenCalledWith({ amount: 9 });\n"
+        "    });",
+    )
+
+    # 8. Скрывать удалённые компании в GET /company + обновить тест
+    replace_exact(
+        "src/modules/company/company.service.ts",
+        "  findAll() {\n"
+        "    return db.orm.public.Company.all();\n"
+        "  }",
+        "  async findAll() {\n"
+        "    const companies = await db.orm.public.Company.include('user').all();\n"
+        "    return companies\n"
+        "      .filter((company) => company.user.password !== '')\n"
+        "      .map(({ user: _user, ...company }) => company);\n"
+        "  }",
+    )
+
+    replace_exact(
+        "src/modules/company/company.service.spec.ts",
+        "        Company: {\n"
+        "          all: vi.fn(),\n"
+        "          where: vi.fn(),\n"
+        "        },",
+        "        Company: {\n"
+        "          include: vi.fn(),\n"
+        "          where: vi.fn(),\n"
+        "        },",
+    )
+
+    replace_exact(
+        "src/modules/company/company.service.spec.ts",
+        "  it('возвращает список всех компаний', async () => {\n"
+        "    const companies = [\n"
+        "      { id: 'company-1', name: 'Пицца Рим' },\n"
+        "      { id: 'company-2', name: 'Суши Токио' },\n"
+        "    ];\n"
+        "    vi.mocked(db.orm.public.Company.all).mockResolvedValue(companies as never);\n\n"
+        "    const result = await companyService.findAll();\n\n"
+        "    expect(result).toEqual(companies);\n"
+        "  });",
+        "  it('возвращает список всех активных компаний', async () => {\n"
+        "    const companies = [\n"
+        "      { id: 'company-1', name: 'Пицца Рим', user: { password: 'hash' } },\n"
+        "      { id: 'company-2', name: 'Суши Токио', user: { password: 'hash' } },\n"
+        "      { id: 'company-3', name: 'Удалённая компания', user: { password: '' } },\n"
+        "    ];\n"
+        "    vi.mocked(db.orm.public.Company.include).mockReturnValue({\n"
+        "      all: vi.fn().mockResolvedValue(companies),\n"
+        "    } as never);\n\n"
+        "    const result = await companyService.findAll();\n\n"
+        "    expect(result).toEqual([\n"
+        "      { id: 'company-1', name: 'Пицца Рим' },\n"
+        "      { id: 'company-2', name: 'Суши Токио' },\n"
+        "    ]);\n"
+        "  });",
+    )
+
+    print("\nГотово! Все исправления применены.")
+
+
+if __name__ == "__main__":
+    main()

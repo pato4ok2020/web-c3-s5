@@ -1,7 +1,6 @@
 import {
   ConflictException,
   Injectable,
-  NotFoundException,
 } from '@nestjs/common';
 
 import { db } from '../../prisma/db.js';
@@ -12,14 +11,6 @@ import { requireCompany } from '../../common/auth-context.js';
 export class CategoryService {
   findAll() {
     return db.orm.public.Category.all();
-  }
-
-  async findOne(id: string) {
-    const category = await db.orm.public.Category.where({ id }).first();
-    if (!category) {
-      throw new NotFoundException('Категория не найдена');
-    }
-    return category;
   }
 
   async create(userId: string | undefined, dto: CreateCategoryDto) {

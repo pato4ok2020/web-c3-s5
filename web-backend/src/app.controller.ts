@@ -9,7 +9,7 @@ export class AppController {
 
   @Get()
   @ApiOperation({ summary: 'Проверка работоспособности сервиса' })
-  @ApiResponse({ status: 200, description: 'Сервис работает' })
+  @ApiResponse({ status: 200, description: 'Сервис работает', type: String })
   getHello(): string {
     return this.appService.getHello();
   }
