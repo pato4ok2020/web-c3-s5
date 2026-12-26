@@ -21,7 +21,11 @@ const AddProductForm = ({ companyId, onClose }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name.trim() || !cost || !amount || !selectedCategoryId) return;
+    if (!selectedCategoryId) {
+      setError('Сначала создайте или выберите категорию');
+      return;
+    }
+    if (!name.trim() || !cost || amount === '') return;
     setLoading(true);
     setError('');
     try {

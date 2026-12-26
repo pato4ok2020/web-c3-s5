@@ -22,6 +22,8 @@ const Company = () => {
   const {data: feedbacks = [], isLoading: loadingFeedbacks} = useQuery({
     queryKey: ["review", companyId],
     queryFn: () => fetchApi(`company/${companyId}/review`),
+    enabled: Boolean(company),
+    retry: false,
   });
 
   if (loadingCompany) {

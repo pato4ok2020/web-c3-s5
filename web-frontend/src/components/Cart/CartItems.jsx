@@ -7,11 +7,13 @@ const CartItems = () => {
 
   return (
     <>
-      {Object.entries(cartItemsGroupByCompany).map(([companyId, {
-        company,
-        name,
-        items
-      }]) => (
+      {Object.entries(cartItemsGroupByCompany)
+        .sort(([idA, a], [idB, b]) => (a.name ?? "").localeCompare(b.name ?? "", "ru") || idA.localeCompare(idB))
+        .map(([companyId, {
+          company,
+          name,
+          items
+        }]) => (
         <CartCompanyGroup key={companyId} companyId={companyId} company={company} companyName={name} items={items} />
       ))}
     </>

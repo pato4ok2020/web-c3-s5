@@ -40,7 +40,11 @@ const Companies = () => {
     rating: feedbacks ? calcCompanyRating(feedbacks, company.id) : 0,
   }));
 
-  if (feedbacks) withRatings.sort((left, right) => right.rating - left.rating);
+  withRatings.sort((left, right) =>
+    (feedbacks ? right.rating - left.rating : 0) ||
+    left.name.localeCompare(right.name, "ru") ||
+    left.id.localeCompare(right.id)
+  );
 
   return (
     <main className="companies-page">

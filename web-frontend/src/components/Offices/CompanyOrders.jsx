@@ -39,7 +39,9 @@ const CompanyOrders = () => {
     <div className="orders-section">
       <h3>Заказы компании</h3>
       <ul className="orders-list">
-        {[...orders].reverse().map((order) => {
+        {[...orders]
+          .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt) || a.id.localeCompare(b.id))
+          .map((order) => {
           const orderTotal = order.positions.reduce((acc, item) => acc + item.cost * item.amount, 0);
           const allowedStatuses = getAllowedStatuses(order.status);
 
@@ -51,10 +53,17 @@ const CompanyOrders = () => {
               </div>
               <p>📍 {order.address}</p>
               <ul className="order-items">
-                {order.positions.map((item, index) => {
-                  const product = getProduct(item.productId);
-                  return (
-                    <li key={index}>
+                {[...order.positions]
+                  .sort((a, b) =>
+                    (getProduct(a.productId)?.name ?? a.productId).localeCompare(
+                      getProduct(b.productId)?.name ?? b.productId,
+                      'ru',
+                    ) || (a.id ?? '').localeCompare(b.id ?? ''),
+                  )
+                  .map((item, index) => {
+                    const product = getProduct(item.productId);
+                    return (
+                      <li key={item.id ?? index}>
                       {product?.name || `#${item.productId}`} × {item.amount} = {formatMoney(item.cost * item.amount)}{' '}
                       BYN
                     </li>

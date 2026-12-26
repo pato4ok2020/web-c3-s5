@@ -397,6 +397,72 @@ describe('OrderService', () => {
         orderService.updateCartPosition('user-1', 'pos-1', { amount: 2 }),
       ).rejects.toThrow(ForbiddenException);
     });
+
+    it('выбрасывает BadRequestException, если товар стал недоступен', async () => {
+      vi.mocked(requireClient).mockResolvedValue({
+        user: mockClientUser as never,
+        client: mockClient as never,
+      });
+      vi.mocked(db.orm.public.OrderPosition.where).mockReturnValue({
+        first: vi.fn().mockResolvedValue({
+          id: 'pos-1',
+          orderId: 'order-1',
+          productId: 'prod-1',
+          amount: 1,
+        }),
+      } as never);
+      vi.mocked(db.orm.public.Order.where).mockReturnValue({
+        first: vi.fn().mockResolvedValue({
+          id: 'order-1',
+          clientId: mockClient.id,
+          status: 'CART',
+        }),
+      } as never);
+      vi.mocked(db.orm.public.Product.where).mockReturnValue({
+        first: vi.fn().mockResolvedValue({
+          id: 'prod-1',
+          amount: 10,
+          isAvailable: false,
+        }),
+      } as never);
+
+      await expect(
+        orderService.updateCartPosition('user-1', 'pos-1', { amount: 2 }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('выбрасывает BadRequestException, если запрошено больше остатка на складе', async () => {
+      vi.mocked(requireClient).mockResolvedValue({
+        user: mockClientUser as never,
+        client: mockClient as never,
+      });
+      vi.mocked(db.orm.public.OrderPosition.where).mockReturnValue({
+        first: vi.fn().mockResolvedValue({
+          id: 'pos-1',
+          orderId: 'order-1',
+          productId: 'prod-1',
+          amount: 1,
+        }),
+      } as never);
+      vi.mocked(db.orm.public.Order.where).mockReturnValue({
+        first: vi.fn().mockResolvedValue({
+          id: 'order-1',
+          clientId: mockClient.id,
+          status: 'CART',
+        }),
+      } as never);
+      vi.mocked(db.orm.public.Product.where).mockReturnValue({
+        first: vi.fn().mockResolvedValue({
+          id: 'prod-1',
+          amount: 3,
+          isAvailable: true,
+        }),
+      } as never);
+
+      await expect(
+        orderService.updateCartPosition('user-1', 'pos-1', { amount: 5 }),
+      ).rejects.toThrow(BadRequestException);
+    });
   });
 
   describe('removeCartPosition', () => {

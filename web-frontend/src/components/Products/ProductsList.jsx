@@ -27,7 +27,10 @@ const ProductsList = (props) => {
 
   if (isLoading) return <p>Загрузка продуктов...</p>;
   if (error) return <p>Не удалось загрузить продукты</p>;
-  const visible = products?.filter((product) => product.isAvailable !== false);
+  const visible = products
+    ?.filter((product) => product.isAvailable !== false)
+    .slice()
+    .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'ru') || a.id.localeCompare(b.id));
   if (!visible?.length) return <p>Продуктов пока нет</p>;
 
   return (

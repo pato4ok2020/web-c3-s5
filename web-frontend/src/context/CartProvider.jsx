@@ -9,6 +9,7 @@ import {showToast} from "../utils/toast";
 export const CartProvider = ({children}) => {
   const [address, setAddress] = useState("");
   const [orderingId, setOrderingId] = useState(null);
+  const [pendingIds, setPendingIds] = useState([]);
   const {user} = useContext(AppContext);
   const queryClient = useQueryClient();
   const enabled = Boolean(user?.id);
@@ -25,7 +26,8 @@ export const CartProvider = ({children}) => {
 
   const cartItems = (cart?.positions ?? [])
     .map((position) => ({...position, product: products.find((item) => item.id === position.productId)}))
-    .filter((item) => item.product);
+    .filter((item) => item.product)
+    .sort((a, b) => a.product.name.localeCompare(b.product.name, "ru") || a.id.localeCompare(b.id));
 
   const refreshCart = () => queryClient.invalidateQueries({queryKey: [`cart${user.id}`]});
 
@@ -38,7 +40,16 @@ export const CartProvider = ({children}) => {
     await refreshCart();
   };
 
-  const removeItem = (positionId) => run(() => removeFromCartApi(positionId));
+  const runPosition = async (positionId, action) => {
+    setPendingIds((ids) => (ids.includes(positionId) ? ids : [...ids, positionId]));
+    try {
+      await run(action);
+    } finally {
+      setPendingIds((ids) => ids.filter((id) => id !== positionId));
+    }
+  };
+
+  const removeItem = (positionId) => runPosition(positionId, () => removeFromCartApi(positionId));
 
   const updateAmount = (item, delta) => {
     const amount = item.amount + delta;
@@ -46,7 +57,7 @@ export const CartProvider = ({children}) => {
     if (delta > 0 && amount > item.product.amount) {
       return showToast(`На складе только ${item.product.amount} шт.`);
     }
-    return run(() => updateCartItemApi(item.id, amount));
+    return runPosition(item.id, () => updateCartItemApi(item.id, amount));
   };
 
   const placeOrder = async (companyId) => {
@@ -54,7 +65,11 @@ export const CartProvider = ({children}) => {
     setOrderingId(companyId);
     await run(async () => {
       await checkoutOrderApi(address, companyId);
-      await queryClient.invalidateQueries({queryKey: [`orders_user${user.id}`]});
+      await Promise.all([
+        queryClient.invalidateQueries({queryKey: [`orders_user${user.id}`]}),
+        queryClient.invalidateQueries({queryKey: ["products_all"]}),
+        queryClient.invalidateQueries({queryKey: [`products_company${companyId}`]}),
+      ]);
       showToast("Заказ оформлен", "success");
     });
     setOrderingId(null);
@@ -70,6 +85,7 @@ export const CartProvider = ({children}) => {
         address,
         setAddress,
         orderingId,
+        pendingIds,
         updateAmount,
         removeItem,
         placeOrder,

@@ -69,7 +69,7 @@ export class UpdateProductDto {
   @Min(0)
   amount?: number;
 
-  @ApiPropertyOptional({ example: 'https://example.com/pepperoni.png' })
+  @ApiPropertyOptional({ type: String, nullable: true, example: 'https://example.com/pepperoni.png' })
   @IsOptional()
   @IsUrl()
   imageUrl?: string;

@@ -48,7 +48,10 @@ const CompanyOffice = () => {
     if (!confirm("Удалить продукт?")) return;
     try {
       await deleteProductApi(productId);
-      await queryClient.invalidateQueries({queryKey: [`products_company${user.id}`]});
+      await Promise.all([
+        queryClient.invalidateQueries({queryKey: [`products_company${user.id}`]}),
+        queryClient.invalidateQueries({queryKey: ["products_all"]}),
+      ]);
     } catch (err) {
       showToast(err.message);
     }

@@ -4,7 +4,7 @@ import { updateCompanyApi } from '../../api/api';
 
 const EditCompanyForm = ({ company, onClose, onUpdate }) => {
   const [name, setName] = useState(company.name);
-  const [description, setDescription] = useState(company.description);
+  const [description, setDescription] = useState(company.description || '');
   const [imageUrl, setImageUrl] = useState(company.imageUrl || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -26,7 +26,11 @@ const EditCompanyForm = ({ company, onClose, onUpdate }) => {
         imageUrl,
       };
       await updateCompanyApi(updatedCompany);
-      await queryClient.invalidateQueries({ queryKey: ['companies'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['companies'] }),
+        queryClient.invalidateQueries({ queryKey: ['products_all'] }),
+        queryClient.invalidateQueries({ queryKey: [`products_company${company.id}`] }),
+      ]);
       const storedUser = localStorage.getItem('user');
       if (storedUser) {
         const user = JSON.parse(storedUser);

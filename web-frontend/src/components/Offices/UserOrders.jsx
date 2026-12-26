@@ -48,9 +48,13 @@ const UserOrders = () => {
     <div className="orders-section">
       <h3>Мои заказы</h3>
       <ul className="orders-list">
-        {[...placedOrders].reverse().map((order) => {
+        {[...placedOrders]
+          .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt) || a.id.localeCompare(b.id))
+          .map((order) => {
           const firstProduct = getProduct(order.positions[0]?.productId);
-          const company = firstProduct ? getCompany(firstProduct.companyId) : null;
+          const company = firstProduct
+            ? (getCompany(firstProduct.companyId) ?? firstProduct.company)
+            : null;
           const orderTotal = order.positions.reduce((acc, item) => acc + item.cost * item.amount, 0);
 
           return (
@@ -71,10 +75,17 @@ const UserOrders = () => {
               )}
               <p>{order.address}</p>
               <ul className="order-items">
-                {order.positions.map((item, index) => {
-                  const product = getProduct(item.productId);
-                  return (
-                    <li key={index}>
+                {[...order.positions]
+                  .sort((a, b) =>
+                    (getProduct(a.productId)?.name ?? a.productId).localeCompare(
+                      getProduct(b.productId)?.name ?? b.productId,
+                      'ru',
+                    ) || (a.id ?? '').localeCompare(b.id ?? ''),
+                  )
+                  .map((item, index) => {
+                    const product = getProduct(item.productId);
+                    return (
+                      <li key={item.id ?? index}>
                       {product?.name || `#${item.productId}`} × {item.amount} = {formatMoney(item.cost * item.amount)}{' '}
                       BYN
                     </li>

@@ -108,7 +108,7 @@ export const updateCompanyApi = (updatedData) => {
   return fetchApi("company/profile", "PUT", {
     name: updatedData.name,
     description: updatedData.description,
-    ...(updatedData.imageUrl?.trim() ? {imageUrl: updatedData.imageUrl.trim()} : {}),
+    imageUrl: updatedData.imageUrl?.trim() || null,
   });
 };
 
@@ -166,7 +166,7 @@ export const updateProductApi = (productId, data) => {
     cost: Math.round(Number(data.cost)),
     amount: Math.round(Number(data.amount)),
     categoryId: data.categoryId,
-    ...(data.imageUrl?.trim() ? {imageUrl: data.imageUrl.trim()} : {}),
+    imageUrl: data.imageUrl?.trim() || null,
   });
 };
 

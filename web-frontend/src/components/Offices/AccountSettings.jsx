@@ -50,6 +50,7 @@ const AccountSettings = ({withName = false}) => {
     if (!confirm("Удалить аккаунт? Это действие необратимо.")) return;
     try {
       await deleteAccountApi();
+      queryClient.clear();
       setUser({});
       navigate("/");
       showToast("Аккаунт удалён", "success");
